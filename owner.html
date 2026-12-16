@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Flight Owner</title>
+<link rel="icon" href="admin-icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-512.png">
+<link rel="manifest" href="owner.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SF Owner">
+<meta name="application-name" content="Score Flight Owner">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>window.APP_VERSION='20261216105606';</script>
+<script src="update-check.js"></script>
+<style>
+  :root{ --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8; --gold:#c99a2e; --red:#b3261e;
+    --ink:#1b1f1c; --muted:#5b665e; --line:#cfd8d1; --bg:#f4f6f3; --card:#fff; }
+  *{box-sizing:border-box}
+  html{font-size:19px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;line-height:1.35}
+  header{background:var(--green);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:1.45rem;flex:1}
+  main{padding:20px 16px 60px;max-width:1100px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+  .muted{color:var(--muted)}
+  label{display:block;font-weight:600;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+  input{font-size:1.15rem;padding:12px 14px;border:2px solid var(--line);border-radius:12px;min-height:54px;width:100%;font-family:inherit}
+  input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-light)}
+  .btn{font-size:1.05rem;font-weight:700;padding:12px 20px;border-radius:12px;border:2px solid var(--green);background:var(--green);color:#fff;cursor:pointer;min-height:50px;font-family:inherit}
+  .btn.ghost{background:#fff;color:var(--green)}
+  header .btn{background:#fff;color:var(--green);border-color:#fff;min-height:42px;padding:8px 16px;font-size:.95rem}
+  .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:20px}
+  .tot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .tot b{display:block;font-size:1.8rem;color:var(--green-dark)}
+  .tot span{color:var(--muted);font-size:.9rem;font-weight:600}
+  .club h2{margin:0 0 4px;font-size:1.3rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
+  .dot.g{background:#2fa84f}.dot.y{background:#e3b52b}.dot.q{background:#b9c2bb}
+  .tag{font-size:.75rem;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--green-light);color:var(--green-dark)}
+  .tag.demo{background:#efe6cf;color:#6b5110}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px;margin-top:12px}
+  .facts div{border-top:1px solid var(--line);padding-top:8px}
+  .facts span{display:block;font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .warnTxt{color:var(--red);font-weight:700}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;margin:-6px 0 16px}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .err{background:#fbe9e7;color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+  .clubBtn{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:10px;cursor:pointer;font-family:inherit;font-size:1rem}
+  .clubBtn:hover{border-color:var(--green)}
+  .clubBtn .cn{font-size:1.25rem;font-weight:700;color:var(--ink)}
+  .ln{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .ln:last-child{border-bottom:0}
+  .ln span{color:var(--muted)}
+  .ln b{text-align:right}
+</style>
+</head>
+<body>
+<header><h1>⛳ Score Flight · Owner</h1><span id="hdr"></span></header>
+<main id="app"><div class="card muted">Loading…</div></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day=s=>s?new Date(s.length===10?s+'T12:00':s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
+const ago=s=>{ if(!s) return 'never'; const d=Math.floor((Date.now()-new Date(s))/864e5);
+  return d<=0?'today':d===1?'yesterday':d<30?d+' days ago':day(s); };
+const n=x=>Number(x||0).toLocaleString();
+let sb;
+
+function showLogin(msg){
+  $('hdr').innerHTML='';
+  $('app').innerHTML=`<div class="card" style="max-width:520px;margin:40px auto">
+    <h2 style="margin-top:0">Sign in</h2>
+    <p class="muted" style="margin-top:0">Use your Score Flight Admin email and password. Only the Score Flight owner can see this page.</p>
+    ${msg?`<div class="err">${esc(msg)}</div>`:''}
+    <label>Email</label><input id="em" type="email" autocomplete="username"><br><br>
+    <label>Password</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"><br><br>
+    <button class="btn" style="width:100%" onclick="doLogin()">Sign In</button></div>`;
+  $('em').focus();
+}
+async function doLogin(){
+  const email=$('em').value.trim(), password=$('pw').value; if(!email||!password) return;
+  $('app').innerHTML='<div class="card muted">Signing in…</div>';
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error) return showLogin('That email or password is not right. Please try again.');
+  load();
+}
+async function signOut(){ await sb.auth.signOut(); showLogin(); }
+
+async function load(){
+  $('hdr').innerHTML=`<button class="btn" onclick="load()">↻ Refresh</button> <button class="btn" onclick="signOut()">Sign Out</button>`;
+  $('app').innerHTML='<div class="card muted">Loading the clubs…</div>';
+  const {data,error}=await sb.rpc('owner_overview');
+  if(error){
+    if(/not allowed|permission/i.test(error.message)) return $('app').innerHTML=`<div class="card" style="max-width:560px;margin:40px auto">
+      <h2 style="margin-top:0">This page is only for the Score Flight owner</h2>
+      <p class="muted">You're signed in with a club's login. Sign out, then sign in with the owner's login.</p>
+      <button class="btn" onclick="signOut()">Sign Out</button></div>`;
+    return $('app').innerHTML=`<div class="card">Could not load the clubs. Please check the internet.<br><br><button class="btn" onclick="load()">Try Again</button></div>`;
+  }
+  draw(data||[]);
+}
+
+let CLUBS=[];
+function draw(list){ CLUBS=list; showList(); }
+// Main menu: the list of courses that signed up
+function showList(){
+  const real=CLUBS.filter(c=>!c.demo);
+  const btn=(c,i)=>`<button class="clubBtn" onclick="showClub(${i})"><span class="cn">${esc(c.name)}</span><span class="muted">Last used ${ago(c.lastActive)}</span></button>`;
+  $('app').innerHTML=`<div style="max-width:620px;margin:10px auto">
+    <h2 style="margin:0 0 14px">Courses using Score Flight (${real.length})</h2>
+    ${real.length?real.map(c=>btn(c,CLUBS.indexOf(c))).join(''):'<div class="card muted">No courses yet.</div>'}
+</div>`;   // the Demo League is not a course: never listed
+  scrollTo(0,0);
+}
+// One course
+function showClub(i){ const c=CLUBS[i]; if(!c) return showList();
+  const line=(k,v)=>`<div class="ln"><span>${k}</span><b>${v}</b></div>`;
+  $('app').innerHTML=`<div style="max-width:620px;margin:10px auto">
+    <button class="btn ghost" onclick="showList()">◀ All courses</button>
+    <h2 style="margin:18px 0 12px">${esc(c.name)}</h2>
+    <div class="card">
+      ${line('Signed up',day(c.joined))}
+      ${line('Last used',ago(c.lastActive))}
+      ${line('Admin email',esc(c.adminEmail||'—'))}
+      ${line('Golfer list loaded',c.listLoaded?`${day(c.listLoaded)} (${n(c.listCount)} golfers)`:'<span style="color:var(--red)">Not yet</span>')}
+      ${line('League',c.leagueName||c.roster||c.nights?`${esc(c.leagueName||"Men's League")} · ${n(c.roster)} golfers`:'None yet')}
+      ${line('League nights published',n(c.nights))}
+      ${line('Tournaments',n(c.tournaments))}
+      ${line('Golfers using the app',n(c.accounts))}
+    </div></div>`;
+  scrollTo(0,0);
+}
+
+(async function boot(){
+  const cfg=window.LEAGUE_CONFIG||{};
+  if(!window.supabase||!cfg.supabaseUrl) return $('app').innerHTML='<div class="card">Could not connect. Please check the internet.</div>';
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) load(); else showLogin();
+})();
+</script>
+</body>
+</html>

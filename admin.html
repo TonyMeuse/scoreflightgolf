@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Flight Admin</title>
+<link rel="icon" href="admin-icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-512.png">
+<link rel="manifest" href="admin.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SF Admin">
+<meta name="application-name" content="Score Flight Admin">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>window.APP_VERSION='20261216105606';</script>
+<script src="update-check.js"></script>
+<script src="config.js"></script>
+<script src="install-steps.js"></script>
+<style>
+  :root{
+    --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
+    --gold:#c99a2e; --red:#b3261e; --red-light:#fbe9e7;
+    --ink:#1b1f1c; --muted:#5b665e; --line:#cfd8d1; --bg:#f4f6f3; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{font-size:20px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;line-height:1.35}
+  header{background:var(--green);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  header h1{margin:0;font-size:1.5rem;letter-spacing:.5px}
+  nav{display:flex;gap:8px;flex-wrap:wrap;background:var(--green-dark);padding:10px 16px;position:sticky;top:0;z-index:30}   /* above any stuck table heading */
+  nav button{background:transparent;color:#fff;border:2px solid transparent;font-size:1.05rem;font-weight:600;padding:12px 20px;border-radius:12px;cursor:pointer;min-height:56px}
+  nav button.on{background:#fff;color:var(--green-dark)}
+  nav button:hover:not(.on){border-color:rgba(255,255,255,.5)}
+  main{padding:20px 24px 80px;max-width:1300px;margin:0 auto}
+  h2{font-size:1.4rem;margin:24px 0 12px}
+  h3{font-size:1.15rem;margin:0 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+  label{display:block;font-weight:600;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+  input,select{font-size:1.2rem;padding:12px 14px;border:2px solid var(--line);border-radius:12px;min-height:56px;background:#fff;color:var(--ink);font-family:inherit}
+  input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-light)}
+  textarea{font-size:1.05rem;padding:12px;border:2px solid var(--line);border-radius:12px;width:100%;min-height:160px;font-family:inherit}
+  .btn{font-size:1.1rem;font-weight:700;padding:14px 24px;border-radius:12px;border:2px solid var(--green);background:var(--green);color:#fff;cursor:pointer;min-height:56px;font-family:inherit}
+  .btn:hover{background:var(--green-dark)}
+  .btn.ghost{background:#fff;color:var(--green)}
+  .btn.ghost:hover{background:var(--green-light)}
+  .btn.danger{background:#fff;color:var(--red);border-color:var(--red)}
+  .btn.danger:hover{background:var(--red-light)}
+  .btn.small{font-size:.95rem;padding:8px 14px;min-height:44px}
+  .btn.big{font-size:1.3rem;padding:18px 32px;min-height:68px}
+  .seg{display:flex;gap:0;flex-wrap:wrap}
+  .seg button{font-size:1.1rem;font-weight:700;padding:14px 26px;min-height:56px;border:2px solid var(--green);background:#fff;color:var(--green);cursor:pointer;font-family:inherit}
+  .seg button:first-child{border-radius:12px 0 0 12px}
+  .seg button:last-child{border-radius:0 12px 12px 0}
+  .seg button+button{border-left:none}
+  .seg button.on{background:var(--green);color:#fff}
+  .muted{color:var(--muted)}
+  .namegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:14px}
+  .namebtn{font-size:1.1rem;font-weight:600;padding:14px;min-height:64px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;text-align:left;font-family:inherit}
+  .namebtn small{display:block;font-weight:400;color:var(--muted);font-size:.85rem}
+  .namebtn.on{background:var(--green);border-color:var(--green);color:#fff}
+  .namebtn.on small{color:#d7eadc}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:1.05rem}
+  th{font-size:.85rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  table.mt{table-layout:fixed} table.mt td,table.mt th{overflow:hidden;text-overflow:ellipsis}
+  /* table headings stay visible (just under the top bar) while scrolling down a long table */
+  @media screen{ #app th{position:sticky;top:var(--navh,80px);z-index:10;background:var(--card);box-shadow:0 -8px 0 var(--card),0 1px 0 var(--line)} }
+  /* a table in a box that scrolls sideways: on a wide screen the box doesn't need to scroll, so the heading can stick properly;
+     on a narrow screen the heading simply scrolls with the table (sticking inside such a box puts it in the wrong place) */
+  @media screen and (min-width:900px){ #app [style*="overflow-x:auto"]{overflow-x:visible!important} }
+  @media screen and (max-width:899px){ #app [style*="overflow-x:auto"] th{position:static} }
+  td.num,th.num{text-align:right}
+  .pill{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.9rem}
+  .pill.yes{background:var(--green-light);color:var(--green-dark)}
+  .pill.no{background:#eee;color:#777}
+  .stat{display:inline-block;margin-right:28px}
+  .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .sumbox{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fafcfa}
+  .sumbox h4{margin:0 0 8px;font-size:.95rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .sumbox .sl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:1.1rem}
+  .sumbox .sl.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}
+  .sumbox.big{display:flex;flex-direction:column;justify-content:center} .sumbox.big b{font-size:2.2rem;color:var(--green-dark)}
+  .stat b{display:block;font-size:1.6rem}
+  .flights{display:flex;flex-direction:column;gap:16px;max-width:760px}   /* one flight under another */
+  @media print{ .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));max-width:none} }   /* printed: side by side, fewer pages */
+  .flight h3{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;margin-bottom:0}
+  .flight h3 > span{white-space:nowrap}
+  .gname{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+  .flight h3 .arr{display:inline-block;width:1.3em;color:var(--green);transition:transform .15s}
+  .flight.closed h3 .arr{transform:rotate(-90deg)}
+  .flight .fl-body{margin-top:10px}
+  .flight.closed .fl-body{display:none}
+  @media print{ .flight.closed .fl-body{display:block} .flight h3 .arr{display:none} }
+  .fl-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .fl-row .nm{flex:1;font-weight:600}
+  .scoreLayout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+  .plist button{display:flex;justify-content:space-between;width:100%;font-size:1.05rem;padding:12px 14px;min-height:54px;margin-bottom:6px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .plist button.on{border-color:var(--green);background:var(--green-light);font-weight:700}
+  .plist button .ok{color:var(--green);font-weight:700}
+  .plist h4{margin:14px 0 6px;color:var(--muted)}
+  .card-grid{display:grid;grid-template-columns:90px repeat(9,1fr) 80px;gap:6px;align-items:center;margin-bottom:14px}
+  .card-grid .h{text-align:center;font-weight:700;color:var(--muted);font-size:.9rem}
+  .card-grid .par{text-align:center;font-size:.95rem;color:var(--muted)}
+  .card-grid .lbl{font-weight:700}
+  .pwwrap{position:relative;display:block}
+  .pwwrap .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:52px;height:44px;border:0;background:none;font-size:1.5rem;cursor:pointer;opacity:.55;padding:0}
+  .pwwrap .eye.on{opacity:1}
+  .card-grid input{width:100%;text-align:center;font-size:1.6rem;font-weight:700;padding:8px 0;min-height:64px}
+  .card-grid input.p3{border-color:var(--gold)}
+  .card-grid .tot{text-align:center;font-size:1.5rem;font-weight:800}
+  .bigtotals{display:flex;gap:40px;margin-top:10px;font-size:1.2rem}
+  .bigtotals b{font-size:2rem;display:block}
+  .warn{background:#fff6e0;border:2px solid var(--gold);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+  .money{font-weight:700;color:var(--green-dark)}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-size:1.2rem}
+  .pars{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+  .pars input{width:100%;text-align:center;padding:8px 0}
+  .pars div{text-align:center;font-size:.85rem;color:var(--muted);font-weight:700}
+  .print-only{display:none}
+  .linkbtn{background:none;border:0;padding:6px 0;font:inherit;font-weight:700;color:var(--green-dark);cursor:pointer;text-align:left}
+  .linkbtn:hover{text-decoration:underline}
+  .pop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
+  .pop .card{max-width:640px;width:100%}
+  .status{margin-left:auto;font-weight:700;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.15)}
+  .status:empty{display:none}
+  .status.ok{background:rgba(255,255,255,.2)}
+  .status.bad{background:#fff;color:var(--red)}
+  #qrsheet{display:none;text-align:center;padding-top:40px}
+  #qrsheet h1{font-size:2.6rem;margin:0 0 10px}
+  #qrsheet .addr{font-size:2rem;font-weight:800;margin:24px 0 10px;word-break:break-all}
+  #qrsheet #qrbox{display:inline-block;padding:16px;background:#fff}
+  #qrsheet p{font-size:1.3rem}
+  #qrsheet .addr{font-size:1.5rem;margin:10px 0 0}
+  #qrsteps{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;max-width:760px;margin:0 auto}
+  #qrsteps .st{border:2px solid #cfd8d1;border-radius:14px;padding:10px;break-inside:avoid}
+  #qrsteps .st h3{margin:0 0 8px;font-size:1.1rem}
+  #qrsteps .st p{font-size:1rem;margin:8px 0 0}
+  @media print{ #qrsheet{padding-top:0} #qrsheet h1{font-size:2rem} }
+  body.qr-printing header,body.qr-printing nav,body.qr-printing main{display:none!important}
+  body.qr-printing #qrsheet{display:block}
+  /* Scores: the scorecard stays in view (just under the top bar) while the list of names scrolls */
+  .scoreLayout > div:last-child{position:sticky;top:calc(var(--navh,80px) + 12px)}
+  @media (max-width:800px){.scoreLayout{grid-template-columns:1fr} .scoreLayout > div:last-child{position:static}}
+  @media print{
+    html{font-size:13px}
+    nav,header,.noprint,.btn{display:none!important}
+    .print-only{display:block}
+    body{background:#fff}
+    main{padding:0}
+    .card{border:1px solid #999;break-inside:avoid;padding:10px;margin-bottom:8px}
+    .card:has(table){break-inside:auto}            /* a long table may continue on the next page (no big empty gap) */
+    tr{break-inside:avoid} h2{break-after:avoid}
+    @page{margin:0}                                 /* no browser date, page title or web address at the top and bottom */
+    main{padding:0.45in 0.45in 0.35in!important}
+    body.qr-printing #qrsheet{padding:0.45in!important}
+  }
+</style>
+</head>
+<body>
+<header><h1>⛳ Score Flight</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span><button id="qBtn" class="noprint" onclick="showQuestions()" style="display:none;background:#fff6e0;color:#5a4300;border:2px solid #e0b030;border-radius:999px;padding:8px 16px;font-weight:700;font-size:1rem;cursor:pointer">❓ Questions (2)</button></header>
+<nav id="nav" style="display:none"></nav>
+<main id="app"><div class="card empty">Loading…</div></main>
+<div id="qrsheet"><h1>⛳ Score Flight</h1><p>Point your phone's camera at the code and tap the link that appears.</p>
+  <div id="qrbox"></div><div class="addr" id="qraddr"></div>
+  <h2 style="margin:18px 0 8px">Put the app on your iPhone</h2><div id="qrsteps"></div>
+  <p style="font-size:1.05rem;margin-top:14px"><b>Android:</b> tap the three dots <b>⋮</b> at the top right → <b>Install app</b> → <b>Install</b>.</p></div>
+
+<script>
+/* ======================= DATA ======================= */
+const KEY = 'mensLeague.v1';
+const TABS = [
+  ['flights','1. Flights'],['scores','2. Scores'],['results','3. Results'],
+  ['roster','Roster'],['history','History'],['settings','Settings']
+];
+let db, state = {area:'league', tab:'flights', search:'', scoreId:null, editCourse:null, viewWeek:null, dir:{q:'',g:'',club:'',r:''}};
+
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function newWeek(courseId){return {date:todayStr(),courseId:courseId||null,players:{},flights:null,flightsKey:'',scores:{}}}
+function defaultDB(){return {
+  golfers:[], courses:[], history:[],
+  settings:{entryFee:20, roundFee:10, skinsFee:5, par3Fee:1, hcpMethod:'index', tieRule:'cardoff', mode:'both', places:3, pct:{1:[100],2:[60,40],3:[50,30,20]}},
+  week:newWeek(null)
+}}
+/* Everything is stored online in Supabase (one record holds the whole league). */
+let sb=null, saveTimer=null, saving=false, again=false, dirty=false;
+function normalize(){
+  const d=defaultDB();
+  for(const k in d) if(db[k]===undefined) db[k]=d[k];
+  for(const k in d.settings) if(db.settings[k]===undefined) db.settings[k]=d.settings[k];
+}
+function setStatus(t,cls){ const e=document.getElementById('saveStatus'); e.textContent=t; e.className='status '+(cls||''); }
+async function loadRemote(){
+  const {data,error}=await sb.from('league_state').select('data').eq('league_id',league.id).maybeSingle();
+  if(error) throw error;
+  db=data?data.data:defaultDB(); normalize(); return !data;
+}
+function save(){
+  try{ localStorage.setItem(KEY+'.copy', JSON.stringify(db)); }catch(e){}
+  dirty=true; setStatus('Saving…'); clearTimeout(saveTimer); saveTimer=setTimeout(flush,700);
+}
+async function flush(){
+  clearTimeout(saveTimer);
+  if(saving){ again=true; return; }
+  saving=true; dirty=false;
+  const {error}=await sb.from('league_state').upsert({league_id:league.id,data:db,updated_at:new Date().toISOString()});
+  saving=false;
+  if(error){ dirty=true; console.error(error); setStatus('⚠ NOT SAVED – check internet','bad'); saveTimer=setTimeout(flush,5000); return false; }
+  if(again){ again=false; return flush(); }
+  await syncRoster();
+  if(!dirty) setStatus('✓ Saved','ok');
+  return true;
+}
+// Keep the golfers' name list on phones up to date whenever the roster changes
+let rosterSent='';
+async function syncRoster(){
+  const list=db.golfers.map(g=>({id:g.id,name:g.name,...(g.gcn?{gcn:String(g.gcn)}:{})})), sig=league.id+JSON.stringify(list);
+  if(sig===rosterSent) return;
+  const {error}=await sb.from('public_roster').upsert({league_id:league.id,data:list});
+  if(!error) rosterSent=sig;
+}
+window.isBusySaving=()=>dirty||saving;
+window.addEventListener('beforeunload',e=>{ if(dirty||saving){ e.preventDefault(); e.returnValue=''; } });
+
+/* One click in a box selects everything in it, so typing replaces it */
+document.addEventListener('focusin',e=>{ const t=e.target;
+  if(t.tagName==='INPUT' && /^(text|number|email|search|tel|date|)$/.test(t.type) && t.type!=='date'){ try{ t.select(); }catch(_){} t._sel=true; } });
+document.addEventListener('mouseup',e=>{ if(e.target._sel){ e.preventDefault(); e.target._sel=false; } },true);
+document.addEventListener('focusout',e=>{ e.target._sel=false; });
+
+/* ======================= HELPERS ======================= */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=x=>'$'+(Math.round((x||0)*100)/100).toFixed(2);
+const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+const golfer=id=>db.golfers.find(g=>g.id===id);
+const getCourse=id=>db.courses.find(c=>c.id===id);
+const coursePar=c=>c.pars.reduce((a,b)=>a+(+b||0),0);
+function parseIndex(v){ v=String(v).trim(); if(v==='') return null; const plus=v.startsWith('+'); const n=parseFloat(v.replace('+','')); if(isNaN(n)) return null; return plus?-n:n; }
+function showIndex(n){ if(n==null) return '—'; return n<0?'+'+(-n).toFixed(1):(+n).toFixed(1); }
+// Strokes a golfer gets. League setting: subtract the Golf Canada handicap as-is (rounded),
+// or convert it to a course handicap with slope and rating (World Handicap System formula).
+const r1=x=>Math.round(x*10)/10;   // keep one decimal, without computer rounding noise
+const num1=n=>n==null||n===''?'':Number.isInteger(+n)?String(+n):(+n).toFixed(1);
+// Strokes a golfer gets. 'As-is' = the Golf Canada index exactly, with its decimal (18.7). Course handicap = whole strokes.
+function courseHcp(index,c){
+  if(index==null) return 0;
+  if(db.settings.hcpMethod!=='course' || !c) return r1(index);
+  return Math.round(index*c.slope/113 + (c.rating - coursePar(c)));
+}
+function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}); }
+
+// League options: is there a skins game (flight + par 3 skins)? Are prizes paid in money?
+const skinsOn=()=>db.settings.skins!==false, moneyOn=()=>db.settings.money!==false;
+function weekPlayers(){
+  const w=db.week, c=getCourse(w.courseId);
+  return Object.keys(w.players).map(id=>{const g=golfer(id); if(!g) return null;
+    const wp=w.players[id], calc=courseHcp(g.index,c), over=wp.ch!=null&&wp.ch!=='';
+    return {id,name:g.name,index:g.index,ch:over?+wp.ch:calc,chCalc:calc,chOverride:over,skins:skinsOn()&&!!wp.skins,paid:!!wp.paid};}).filter(Boolean);
+}
+const MAX_FLIGHTS=4;   // the league never uses more than 4 flights
+function flightCount(n){ return n<10?1:Math.min(MAX_FLIGHTS,Math.floor(n/10)); }
+function makeFlights(players){
+  // Lowest handicap first; equal strokes are ordered by the more precise index.
+  // Golfers with no handicap yet (and no strokes typed in) go to the last flight, like Golf Genius.
+  const noHcp=x=>x.index==null && !x.chOverride;
+  const p=[...players].sort((a,b)=>noHcp(a)-noHcp(b) || a.ch-b.ch || (a.index??0)-(b.index??0) || a.name.localeCompare(b.name));
+  const n=p.length; if(!n) return [];
+  const F=flightCount(n), base=Math.floor(n/F), rem=n%F, out=[]; let k=0;
+  for(let i=0;i<F;i++){ const size=base+(i<rem?1:0); out.push(p.slice(k,k+size).map(x=>x.id)); k+=size; }
+  return out;
+}
+function ensureFlights(force){
+  const ps=weekPlayers(); const key='v4|'+MAX_FLIGHTS+'|'+db.week.courseId+'|'+ps.map(p=>p.id).sort().join(',');
+  if(force || !db.week.flights || db.week.flightsKey!==key){ db.week.flights=makeFlights(ps); db.week.flightsKey=key; save(); }
+  return db.week.flights;
+}
+
+/* ======================= CALCULATIONS ======================= */
+// Awards places across one or more categories (Gross / Net). A golfer can win only once:
+// the highest-paying open place is always filled first. Golfers still tied after the card-off
+// (or all tied golfers, when the league splits ties) share the places they cover equally.
+function awardPlaces(cats,places,pct){
+  const out=[], taken=new Set();
+  cats.forEach(c=>{c.next=0;c.amounts=pct.slice(0,places).map(p=>c.purse*(+p||0)/100);});
+  for(;;){
+    let best=null;
+    for(const c of cats){
+      if(c.next>=places) continue;
+      const rem=c.list.filter(x=>!taken.has(x.id)); if(!rem.length) continue;
+      const v=c.amounts[c.next];
+      if(!best || v>best.v+1e-9) best={c,v,rem};
+    }
+    if(!best) break;
+    const {c,rem}=best, top=rem[0], same=(a,b)=>a.score===b.score&&(a.tb||[]).join()===(b.tb||[]).join(), grp=rem.filter(x=>same(x,top));
+    const end=Math.min(c.next+grp.length,places); let sum=0;
+    for(let i=c.next;i<end;i++) sum+=c.amounts[i];
+    const label=(grp.length>1?'T-':'')+ordinal(c.next+1);
+    grp.forEach(x=>{taken.add(x.id); out.push({id:x.id,cat:c.key,place:label,placeNum:c.next+1,score:x.score,amount:sum/grp.length});});
+    c.next+=grp.length;
+  }
+  return out;
+}
+function sortedHistory(){ return [...db.history].sort((a,b)=>a.date.localeCompare(b.date)||a.savedAt-b.savedAt); }
+// Par 3 money rolls over week to week, per hole, until someone wins that hole outright.
+function carryFor(course,holeIdx,beforeDate){
+  let carry=+((course.startCarry||{})[holeIdx]||0);
+  for(const wk of sortedHistory()){
+    if(wk.courseId!==course.id || wk.date>=beforeDate) continue;
+    const p=(wk.results.par3||[]).find(x=>x.holeIdx===holeIdx); if(!p) continue;
+    const pot=p.base+carry; carry=p.winner?0:pot;
+  }
+  return carry;
+}
+function computeResults(){
+  const w=db.week, c=getCourse(w.courseId), s=db.settings;
+  if(!c) return null;
+  ensureFlights();
+  const P=Object.fromEntries(weekPlayers().map(p=>[p.id,p]));
+  const pars=c.pars, par3Holes=pars.map((p,i)=>p===3?i:-1).filter(i=>i>=0), otherHoles=18-par3Holes.length;
+  const res={date:w.date,courseId:c.id,courseName:c.name,mode:s.mode,places:s.places,roundFee:s.roundFee,skinsFee:s.skinsFee,
+             flights:[],par3:[],payouts:{},warnings:[],playerCount:Object.keys(P).length,skinsCount:0,noSkins:!skinsOn(),noMoney:!moneyOn()};
+  const pay=(id,k,amt)=>{ if(!res.payouts[id]) res.payouts[id]={name:P[id].name,round:0,skins:0,par3:0}; res.payouts[id][k]+=amt; };
+  const sc=id=>w.scores[id]||[];
+  const hole=(id,h)=>{const v=+sc(id)[h]; return v>0?v:0;};
+  const isComplete=id=>{for(let h=0;h<18;h++) if(!hole(id,h)) return false; return true;};
+  const gross=id=>{let t=0; for(let h=0;h<18;h++) t+=hole(id,h); return t;};
+  const pct=s.pct[s.places]||[];
+
+  (w.flights||[]).forEach((ids,fi)=>{
+    ids=ids.filter(id=>P[id]); if(!ids.length) return;
+    const name='Flight '+String.fromCharCode(65+fi);
+    const rows=ids.map(id=>({id,name:P[id].name,ch:P[id].ch,skins:P[id].skins,complete:isComplete(id),gross:gross(id),net:r1(gross(id)-P[id].ch)}));
+    rows.filter(r=>!r.complete).forEach(r=>res.warnings.push(`${r.name} (${name}) does not have all 18 scores entered — not counted for prizes.`));
+    const done=rows.filter(r=>r.complete);
+    const purse=res.noMoney?ids.length:s.roundFee*ids.length, share=s.mode==='both'?0.5:1, cats=[];   // no money: places only (the purse just orders them)
+    // Card-off: compare the last 9, 6, 3 and 1 holes (net uses the matching share of the handicap)
+    const cardoff=s.tieRule!=='split';
+    const tb=(r,net)=>{ if(!cardoff) return []; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=hole(r.id,h);return t;};
+      return [[9,1/2],[6,1/3],[3,1/6],[1,1/18]].map(([n,f])=>Math.round((last(n)-(net?r.ch*f:0))*1000)/1000); };
+    const order=(a,b)=>a.score-b.score||a.tb.reduce((d,v,i)=>d||v-b.tb[i],0);
+    if(s.mode!=='net') cats.push({key:'Gross',purse:purse*share,list:done.map(r=>({id:r.id,score:r.gross,tb:tb(r,false)})).sort(order)});
+    if(s.mode!=='gross') cats.push({key:'Net',purse:purse*share,list:done.map(r=>({id:r.id,score:r.net,tb:tb(r,true)})).sort(order)});
+    const awards=awardPlaces(cats,s.places,pct);
+    if(res.noMoney) awards.forEach(a=>{a.amount=0;});
+    awards.forEach(a=>{a.name=P[a.id].name; pay(a.id,'round',a.amount);});
+    const unpaid=res.noMoney?0:cats.reduce((t,c)=>t+c.amounts.slice(c.next).reduce((a,b)=>a+b,0),0);
+    if(done.length && unpaid>0.004) res.warnings.push(`${name}: ${money(unpaid)} of round money was not paid out (not enough golfers for every place).`);
+
+    const sp=rows.filter(r=>r.skins);
+    const skinsPot=res.noMoney?0:s.skinsFee*sp.length, holes=[];
+    for(let h=0;h<18;h++){ if(pars[h]===3) continue;
+      const hs=sp.map(r=>({id:r.id,v:hole(r.id,h)})).filter(x=>x.v>0);
+      if(!hs.length){holes.push({hole:h+1,low:null,winner:null,tied:0});continue;}
+      const low=Math.min(...hs.map(x=>x.v)), at=hs.filter(x=>x.v===low);
+      holes.push({hole:h+1,low,winner:at.length===1?at[0].id:null,winnerName:at.length===1?P[at[0].id].name:null,tied:at.length});
+    }
+    const won=holes.filter(x=>x.winner), skinValue=won.length?skinsPot/won.length:0;
+    won.forEach(x=>pay(x.winner,'skins',skinValue));
+    if(!won.length && skinsPot>0) res.warnings.push(`${name}: no skins were won, so ${money(skinsPot)} of skins money was not paid out.`);
+    res.flights.push({name,rows,purse:res.noMoney?0:purse,awards,skinsPot,skinsPlayers:sp.length,holes,skinsWon:won.length,skinValue});
+  });
+
+  const allSkins=Object.values(P).filter(p=>p.skins); res.skinsCount=allSkins.length;
+  const base=res.noMoney?0:(+s.par3Fee||0)*allSkins.length;
+  if(!res.noSkins) par3Holes.forEach(h=>{
+    const carryIn=res.noMoney?0:carryFor(c,h,w.date), pot=base+carryIn;
+    const hs=allSkins.map(p=>({id:p.id,v:hole(p.id,h)})).filter(x=>x.v>0);
+    let low=null,winner=null,tied=0;
+    if(hs.length){ low=Math.min(...hs.map(x=>x.v)); const at=hs.filter(x=>x.v===low); tied=at.length; if(at.length===1) winner=at[0].id; }
+    if(winner) pay(winner,'par3',pot);
+    res.par3.push({holeIdx:h,hole:h+1,base,carryIn,pot,low,tied,winner,winnerName:winner?P[winner].name:null});
+  });
+
+  let paid=0; for(const id in res.payouts){const p=res.payouts[id]; p.total=p.round+p.skins+p.par3; paid+=p.total;}
+  res.collectedRound=res.noMoney?0:s.roundFee*res.playerCount;
+  res.collectedSkins=res.noMoney?0:s.skinsFee*res.skinsCount;
+  res.collectedPar3=res.noMoney||res.noSkins?0:(+s.par3Fee||0)*res.skinsCount*par3Holes.length;
+  res.entryTotal=(+s.entryFee||0)*res.playerCount;
+  res.paid=paid;
+  res.rollover=res.par3.filter(p=>!p.winner).reduce((a,p)=>a+p.pot,0);
+  res.carryInTotal=res.par3.reduce((a,p)=>a+p.carryIn,0);
+  return res;
+}
+
+// Questions to ask the course (shown with the ❓ Questions button at the top)
+const QUESTIONS=[
+  'In tournaments with divisions, can a golfer entered in 2 divisions (for example Championship + Senior) win a prize in both? Right now the program lets them win both.',
+  'How do courses handle tournament par 3 skins that nobody wins? Right now the whole par 3 pot is split among the par 3 skins won outright (a tie = no skin). If nobody wins any, it is split among the golfers tied for low on the last par 3.'];
+function showQuestions(){
+  const o=document.createElement('div'); o.id='qPop';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px';
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  o.innerHTML=`<div class="card" style="max-width:600px;width:100%;max-height:85vh;overflow:auto;margin:0">
+    <h2 style="margin-top:0">❓ Questions to ask</h2>
+    <ol style="font-size:1.1rem;line-height:1.5;padding-left:22px">${QUESTIONS.map(q=>`<li style="margin-bottom:14px">${esc(q)}</li>`).join('')}</ol>
+    <button class="btn big" style="width:100%" onclick="document.getElementById('qPop').remove()">Close</button></div>`;
+  document.body.appendChild(o); }
+
+/* ======================= RENDER: SHELL ======================= */
+function render(){
+  if(state.area==='tourn') return tRender();
+  if(state.area==='home') return rHome();
+  document.querySelector('header h1').textContent='⛳ '+(lgName()||league.name);
+  document.getElementById('nav').style.display='';
+  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area" onclick="goArea('home')">🏠 Menu</button></span>`
+    +TABS.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  const c=getCourse(db.week.courseId);
+  document.getElementById('hdrInfo').textContent=`${fmtDate(db.week.date)}${c?' · '+c.name:''} · ${Object.keys(db.week.players).length} playing`;
+  const fn={checkin:rCheckin,flights:rFlights,scores:rScores,results:rResults,roster:rRoster,history:rHistory,settings:rSettings,directory:rDirectory}[state.tab];
+  document.getElementById('app').innerHTML=fn();
+  if(state.tab==='scores') focusFirstEmpty();
+  if(state.tab==='directory') dirFilter();
+  if(state.tab==='settings') sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'(✓ set – type a new one to change it)':'(not set yet)'; });
+  if(state.tab==='settings') sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
+}
+function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0); }
+async function goArea(a){ if(a==='league'||a==='home'){ if(window.T&&T.dirty) await tFlush(); state.area=a; T.view='list'; T.id=null; render(); window.scrollTo(0,0); } }
+// Start menu: two big choices
+function rHome(){
+  document.querySelector('header h1').textContent='⛳ Score Flight';
+  document.getElementById('hdrInfo').textContent='';
+  document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
+    <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="tToList()">🏆 Tournaments</button>
+    ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
+      :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="nameLeague()">⛳ Create League</button>`}
+    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button>
+    <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
+    <p id="listInfo" class="muted" style="text-align:center;margin:-10px 0 0;font-size:.95rem"></p>
+    <button class="btn ghost" style="align-self:center;margin-top:10px" onclick="signOutAsk()">Sign Out</button></div>`;
+  listInfo();
+}
+// Under the main menu's list button: when the club's golfer list was last loaded
+async function listInfo(){
+  if(dir===undefined){ const {data,error}=await sb.from('course_directory').select('data').eq('league_id',league.id).maybeSingle(); if(!error){ dir=data?data.data:null; dirMaps=null; } }
+  const e=document.getElementById('listInfo'); if(!e) return;
+  e.textContent=dir?`Last loaded ${new Date(dir.loadedAt).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})} · ${dir.people.length} golfers. Load a new one before each league night or tournament.`
+    :'Not loaded yet. Press this button and choose your golfer list file (Excel or CSV).';
+}
+// Main menu: load the club's golfer list from a file (e.g. a Golf Canada export). Saves it as the master list AND updates every roster handicap in one go.
+async function menuLoadList(inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  const wrong="This doesn't look like a golfer list.\n\nPlease choose your golfer list spreadsheet (Excel .xlsx or .csv). It needs columns for first name, last name, Golf Canada #, handicap index and email. Nothing was changed.";
+  let d=null;
+  try{ const rows=/\.csv$/i.test(f.name)?readCsv(await f.text()):await readXlsx(await f.arrayBuffer()); d=buildDirectory(rows,f.name); }
+  catch(e){ console.error(e); return alert(wrong); }
+  if(!d||!d.people.length||!d.people.some(p=>dGcn(p))||!d.people.some(p=>parseIndex(dIndex(p))!=null)) return alert(wrong);
+  setStatus('Saving…');
+  const {error}=await sb.from('course_directory').upsert({league_id:league.id,data:d,updated_at:new Date().toISOString()});
+  if(error){ console.error(error); setStatus('⚠ NOT SAVED – check internet','bad'); return alert('Could not save the golfer list. Please check the internet and try again. Nothing was changed.'); }
+  dir=d; dirMaps=null;
+  // Handicaps: everyone on the roster gets the new index (golfers who already have a score tonight keep theirs until tomorrow)
+  let upd=0, same=0, kept=0; const missing=[];
+  db.golfers.filter(g=>!g.test).forEach(g=>{
+    const p=dirFor(g); if(!p){ if(g.active!==false) missing.push(g.name); return; }
+    const gc=String(dGcn(p)||'').replace(/\D/g,''); if(gc&&!g.gcn) g.gcn=gc;
+    const idx=parseIndex(dIndex(p)); if(idx==null||idx===g.index){ same++; return; }
+    if((db.week.scores[g.id]||[]).some(v=>v>0)){ kept++; return; }
+    g.index=idx; upd++; });
+  if(upd&&db.week.flights) db.week.flightsKey='';
+  save(); setStatus('✓ Saved','ok'); listInfo();
+  alert(`Golfer list loaded: ${d.people.length} golfers.\n\n`
+    +`✅ ${upd} handicap${upd===1?'':'s'} updated on your roster\n`
+    +`${same} had no change`
+    +(kept?`\n${kept} already have a score tonight, so they keep tonight's handicap`:'')
+    +(missing.length?`\n\n⚠️ ${missing.length} roster golfer${missing.length===1?' was':'s were'} not in the list (kept their old handicap):\n${missing.slice(0,15).join(', ')}${missing.length>15?' …':''}`:''));
+}
+// Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
+function showGolferApp(){ document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
+    <h2 style="margin-top:0">📲 Golfer App</h2>
+    <p>Golfers use the app on their phone to see league results, their tournaments and tee times, and their own stats.</p>
+    <p class="muted">Print the QR code sheet and post it at the course: golfers point their phone's camera at it to get the app.</p>
+    <button class="btn big" style="width:100%;margin-bottom:10px" onclick="printQR()">🖨 Print QR Code Sheet</button>
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <button class="btn ghost" style="flex:1" onclick="window.open(golferUrl(),'_blank')">Open Golfer App</button>
+      <button class="btn ghost" style="flex:1" onclick="copyGolferLink(this)">📋 Copy link</button></div>
+    <h3 style="margin-top:20px">Golfer accounts</h3>
+    <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
+      Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p>
+    <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
+  sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
+  scrollTo(0,0); }
+async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
+  setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
+async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
+  setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
+/* ---------- Passcodes: Men's League and Tournaments each have their own, made by whoever runs it.
+   Asked every time it's opened from the menu. Only a scrambled copy (hash) is saved, never the passcode itself. */
+const areaName=a=>a==='tourn'?'Tournaments':(lgName()||'League');
+// The league's own name (Men's League, Ladies' League, Seniors…). Older accounts that already run a league were the Men's League.
+function lgName(){ const s=db.settings; if(s.leagueName) return s.leagueName;
+  return s.leagueName===undefined&&(db.history.length||db.golfers.some(g=>!g.test))?"Men's League":''; }
+// Main menu "Create League": name it, then make its passcode
+function nameLeague(msg){
+  codeBox(`<h2 style="margin-top:0">⛳ Create League</h2>${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
+    <label>League name</label><input id="lgn" style="width:100%;font-size:1.3rem;margin-bottom:12px" placeholder="e.g. Men's League, Ladies' League, Seniors" onkeydown="if(event.key==='Enter')saveLeagueName()">
+    <button class="btn big" style="width:100%;margin-bottom:10px" onclick="saveLeagueName()">Create League</button>
+    <button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button>`); }
+function saveLeagueName(){ const n=document.getElementById('lgn').value.trim().replace(/\s+/g,' ');
+  if(!n) return nameLeague('Please type a name for the league.');
+  db.settings.leagueName=n; save(); goArea('league'); }
+function setLeagueName(v){ const n=String(v||'').trim().replace(/\s+/g,' '); if(!n){ alert('The league needs a name.'); return render(); }
+  db.settings.leagueName=n; save(); render(); }
+async function codeHash(area,c){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(league.id+'|'+area+'|'+String(c).trim().toLowerCase()));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+const areaCodes=()=>db.settings.codes||(db.settings.codes={});
+function openArea(area){ if(area==='tourn') tToList(); else goArea('league'); }
+function codeBox(inner){ document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div class="card" style="max-width:560px;margin:30px auto">${inner}</div>`;
+  const i=app().querySelector('input'); if(i) i.focus(); }
+const pwInput=(id,ph,enter)=>`<input id="${id}" type="password" autocomplete="off" style="width:100%;font-size:1.3rem;margin-bottom:12px" placeholder="${ph}" onkeydown="if(event.key==='Enter')${enter}">`;
+function askArea(area,msg){
+  if(!areaCodes()[area]) return makeCode(area);
+  codeBox(`<h2 style="margin-top:0">🔒 ${esc(areaName(area))}</h2>${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
+    <label>Passcode</label>${pwInput('ac','Type the passcode',`checkCode('${area}')`)}
+    <button class="btn big" style="width:100%" onclick="checkCode('${area}')">Open</button><br><br>
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <button class="btn ghost" style="flex:1" onclick="changeCode('${area}')">Change passcode</button>
+      <button class="btn ghost" style="flex:1" onclick="forgotCode('${area}')">Forgot passcode?</button></div>
+    <button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button>`); }
+async function checkCode(area){ const v=document.getElementById('ac').value; if(!v.trim()) return;
+  if(await codeHash(area,v)!==areaCodes()[area]) return askArea(area,'That passcode is not right. Please try again.');
+  openArea(area); }
+function makeCode(area,msg,then){
+  codeBox(`<h2 style="margin-top:0">🔒 Make a passcode for ${esc(areaName(area))}</h2>
+    <p class="muted">Whoever runs ${area==='tourn'?'the tournaments':esc(areaName(area))} makes this passcode. It will be asked every time ${esc(areaName(area))} is opened from the menu.</p>
+    ${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
+    <label>New passcode (at least 4 letters or numbers)</label>${pwInput('nc1','New passcode',"document.getElementById('nc2').focus()")}
+    <label>Type it again</label>${pwInput('nc2','Same passcode again',`saveCode('${area}')`)}
+    <button class="btn big" style="width:100%" onclick="saveCode('${area}')">Save Passcode &amp; Open</button><br><br>
+    <button class="btn ghost" onclick="goArea('home')">◀ Back</button>`); }
+async function saveCode(area){ const a1=document.getElementById('nc1').value.trim(), a2=document.getElementById('nc2').value.trim();
+  if(a1.length<4) return makeCode(area,'Please use at least 4 letters or numbers.');
+  if(a1.toLowerCase()!==a2.toLowerCase()) return makeCode(area,"The two passcodes don't match. Please type them again.");
+  areaCodes()[area]=await codeHash(area,a1); save(); await flush();
+  alert('Passcode saved. Write it down somewhere safe.'); openArea(area); }
+function changeCode(area,msg){
+  codeBox(`<h2 style="margin-top:0">🔒 Change the ${esc(areaName(area))} passcode</h2>${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
+    <label>Current passcode</label>${pwInput('oc','Current passcode',`checkOld('${area}')`)}
+    <button class="btn big" style="width:100%" onclick="checkOld('${area}')">Next</button><br><br>
+    <button class="btn ghost" onclick="askArea('${area}')">◀ Back</button>`); }
+async function checkOld(area){ const v=document.getElementById('oc').value; if(!v.trim()) return;
+  if(await codeHash(area,v)!==areaCodes()[area]) return changeCode(area,'That passcode is not right.');
+  makeCode(area); }
+// Forgot: the Score Flight Admin login password proves it's the league admin, then a new passcode can be made
+function forgotCode(area,msg){
+  codeBox(`<h2 style="margin-top:0">Forgot the ${esc(areaName(area))} passcode?</h2>
+    <p class="muted">Type the Score Flight Admin login password (the one used to sign in to this program). Then you can make a new passcode.</p>
+    ${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
+    <label>Score Flight Admin login password</label>${pwInput('lp','Login password',`forgotCheck('${area}')`)}
+    <button class="btn big" style="width:100%" onclick="forgotCheck('${area}')">Next</button><br><br>
+    <button class="btn ghost" onclick="askArea('${area}')">◀ Back</button>`); }
+async function forgotCheck(area){ const pw=document.getElementById('lp').value; if(!pw) return;
+  const {data:{user}}=await sb.auth.getUser(); if(!user) return location.reload();
+  const {error}=await sb.auth.signInWithPassword({email:user.email,password:pw});
+  if(error) return forgotCode(area,'That login password is not right.');
+  makeCode(area); }
+function needCourse(){ return `<div class="card empty">First, add your course in <b>Settings</b>.<br><br><button class="btn big" onclick="go('settings')">Go to Settings</button></div>`; }
+
+/* ======================= CHECK-IN ======================= */
+function rCheckin(){
+  if(!db.courses.length) return needCourse();
+  if(!db.golfers.length) return `<div class="card empty">Your roster is empty. Add golfers first.<br><br><button class="btn big" onclick="go('roster')">Go to Roster</button></div>`;
+  const w=db.week, ps=weekPlayers(), n=ps.length, F=n?flightCount(n):0;
+  const sizes=n?makeFlights(ps).map(f=>f.length).join(' / '):'';
+  return `
+  <div class="card"><div class="row">
+    <div><label>League night</label><input type="date" value="${w.date}" onchange="db.week.date=this.value;save();render();syncSignups()"></div>
+    <div style="align-self:center;font-size:1.25rem;font-weight:800;padding-top:18px">${fmtDate(w.date)}</div>
+    <div><label>Course</label><select onchange="db.week.courseId=this.value;save();render()">${db.courses.map(c=>`<option value="${c.id}" ${c.id===w.courseId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div style="flex:1"></div>
+  </div></div>
+  <div class="card">
+    <div class="stat"><span class="muted">Playing</span><b>${n}</b></div>
+    ${skinsOn()?`<div class="stat"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div>`:''}
+    <div class="stat"><span class="muted">Flights</span><b>${F}${n?` <span class="muted" style="font-size:1rem">(${sizes})</span>`:''}</b></div>
+  </div>
+  <h2>Tap each golfer who is playing</h2>
+  <input id="search" style="width:100%" placeholder="🔍  Type a name to find a golfer…" value="${esc(state.search)}" oninput="state.search=this.value;drawGrid()">
+  <div id="grid" class="namegrid">${gridHTML()}</div>
+  <h2>Playing this week (${n})</h2>
+  ${n?`<div class="card"><table><tr><th>Name</th><th class="num">Index</th><th class="num" title="Leave blank to use the handicap">Strokes this week</th>${skinsOn()?'<th>Skins</th>':''}<th>Paid</th><th></th></tr>
+  ${[...ps].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${showIndex(p.index)}</td><td class="num"><input inputmode="decimal" style="width:90px;text-align:center;min-height:44px;padding:6px;${p.chOverride?'border-color:var(--gold);font-weight:700':''}" value="${p.chOverride?showStrokes(p.ch):''}" placeholder="${showStrokes(p.chCalc)}" title="Strokes this week. Leave blank to use the handicap." onchange="setStrokes('${p.id}',this.value)"></td>
+    ${skinsOn()?`<td><button class="btn small ${p.skins?'':'ghost'}" onclick="toggleSkins('${p.id}')">${p.skins?'✓ In skins':'Not in skins'}</button></td>`:''}
+    <td><button class="btn small ${p.paid?'':'ghost'}" onclick="togglePaid('${p.id}')">${p.paid?'✓ Paid':'Not paid'}</button></td>
+    <td><button class="btn small danger" onclick="togglePlay('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`:'<p class="muted">Nobody checked in yet.</p>'}
+  `;
+}
+function gridHTML(){
+  const q=state.search.trim().toLowerCase();
+  const list=db.golfers.filter(g=>g.active!==false && (!q||g.name.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!list.length) return '<p class="muted">No golfers match.</p>';
+  return list.map(g=>`<button class="namebtn ${db.week.players[g.id]?'on':''}" onclick="togglePlay('${g.id}')">${db.week.players[g.id]?'✓ ':''}${esc(g.name)}<small>${(()=>{ const m=db.week.players[g.id]?[]:playMissing(g); return m.length?'⚠ Missing '+esc(m.join(', ')):'Index '+showIndex(g.index); })()}</small></button>`).join('');
+}
+function drawGrid(){ document.getElementById('grid').innerHTML=gridHTML(); }
+function togglePlay(id){ const w=db.week;
+  if(!w.players[id]){ const g=golfer(id), miss=playMissing(g);
+    if(miss.length) return alert(`${g.name} can't be checked in: ${miss[0]==='not in the Course Directory'?'he is not in the Course Directory':'missing '+miss.join(', ')+' in the Course Directory'}.\n\nUpdate the master list (Settings → Course Directory → Load Newer Spreadsheet), or turn this rule off in Settings → Who can play.`); }
+  if(w.players[id]){ delete w.players[id]; sgDel(id); } else { w.players[id]={skins:true}; sgPut(id); } save(); render(); const s=document.getElementById('search'); if(s&&state.search){s.focus();} }
+const showStrokes=n=>n<0?'+'+num1(-n):num1(n);
+// Strokes for this week only (e.g. the course handicap from the pro shop). Blank = worked out from the handicap.
+function setStrokes(id,v){ v=String(v).trim(); const wp=db.week.players[id];
+  if(v===''){ delete wp.ch; } else { const n=parseIndex(v); if(n==null) return alert('Please type a number of strokes, like 12 or 12.4 (or +2 for a plus handicap).'); wp.ch=db.settings.hcpMethod==='course'?Math.round(n):r1(n); }
+  db.week.flightsKey=''; save(); render(); }
+function toggleSkins(id){ db.week.players[id].skins=!db.week.players[id].skins; sgPut(id); save(); render(); }
+function togglePaid(id){ db.week.players[id].paid=!db.week.players[id].paid; sgPut(id); save(); render(); }
+/* ---------- Pro shop sign-ups for the league night (table league_signups), kept in sync both ways ---------- */
+async function sgPut(id){ const w=db.week, wp=w.players[id]; if(!wp||!w.date) return;
+  const {error}=await sb.from('league_signups').upsert({league_id:league.id,week_date:w.date,golfer_id:id,data:{skins:!!wp.skins,paid:!!wp.paid,by:'admin',...(wp.test?{test:true}:{})},updated_at:new Date().toISOString()});
+  if(error) console.error(error); }
+async function sgDel(id){ const w=db.week; if(!w.date) return;
+  const {error}=await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',w.date).eq('golfer_id',id); if(error) console.error(error); }
+let sgBusy=false;
+async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) return; sgBusy=true;
+  try{ const d=db.week.date;
+    const {data:rows,error}=await sb.from('league_signups').select('golfer_id,data').eq('league_id',league.id).eq('week_date',d);
+    if(error||!db.week||db.week.date!==d) return;
+    const w=db.week; let changed=false;
+    if(w.sgSeed!==d){   // first time for this night: golfers already checked in here go into the table too
+      const have=new Set(rows.map(r=>r.golfer_id));
+      const add=Object.keys(w.players).filter(id=>!have.has(id)).map(id=>({league_id:league.id,week_date:d,golfer_id:id,data:{skins:!!w.players[id].skins,paid:!!w.players[id].paid,by:'admin'}}));
+      if(add.length){ const {error:e2}=await sb.from('league_signups').upsert(add); if(e2) return; add.forEach(x=>rows.push({golfer_id:x.golfer_id,data:x.data})); }
+      w.sgSeed=d; changed=true; }
+    // golfers the pro shop added from the master list (not on the roster yet): put them on the roster
+    for(const r of rows){ const dt=r.data||{}, ng=dt.newGolfer; if(!ng||golfer(r.golfer_id)) continue;
+      const gc=String(ng.gcn||'').replace(/\D/g,''), ex=gc&&db.golfers.find(g=>String(g.gcn||'').replace(/\D/g,'')===gc);
+      if(ex){ const {newGolfer,...rest}=dt;   // already on the roster: move the sign-up to his roster entry
+        await sb.from('league_signups').upsert({league_id:league.id,week_date:d,golfer_id:ex.id,data:rest});
+        await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',d).eq('golfer_id',r.golfer_id);
+        r.golfer_id=ex.id; r.data=rest; }
+      else { db.golfers.push({id:r.golfer_id,name:ng.name,index:ng.index==null?null:+ng.index,...(gc?{gcn:gc}:{}),active:true}); changed=true; } }
+    const byId=new Map(rows.map(r=>[r.golfer_id,r.data||{}]));
+    for(const [id,dt] of byId){ if(!golfer(id)) continue; const wp=w.players[id], sk=dt.skins!==false, pd=!!dt.paid;
+      if(!wp){ w.players[id]={skins:sk,paid:pd,...(dt.test?{test:true}:{})}; changed=true; }
+      else if(!!wp.skins!==sk||!!wp.paid!==pd){ wp.skins=sk; wp.paid=pd; changed=true; } }
+    for(const id of Object.keys(w.players)) if(!byId.has(id)){
+      if(((w.scores||{})[id]||[]).some(v=>+v>0)) sgPut(id);   // already has scores: keep him (put him back in the table)
+      else { delete w.players[id]; changed=true; } }
+    if(changed){ save(); syncRoster(); const a=document.activeElement, typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='search';
+      if(state.area==='league'&&['flights'].includes(state.tab)&&!typing){ const y=window.scrollY; render(); window.scrollTo(0,y); } }
+  }catch(e){ console.error(e); } finally{ sgBusy=false; } }
+setInterval(()=>{ if(league&&!document.hidden) syncSignups(); },15000);
+window.addEventListener('focus',()=>{ if(league) syncSignups(); });
+function clearWeekConfirm(){
+  const hasScores=Object.values(db.week.scores).some(a=>a&&a.some(v=>v));
+  const n=Object.keys(db.week.players).length;
+  if(!confirm(`Clear this week?\n\nThis removes all ${n} golfer${n===1?'':'s'} from tonight`+(hasScores?' and ERASES all the scores entered this week (they have not been published).':'.')+`\n\nThis cannot be undone.`)) return;
+  const keepDate=db.week.date; db.week=newWeek(db.week.courseId||(db.courses[0]||{}).id); db.week.date=keepDate; state.scoreId=null; save(); render();
+  alert('This week has been cleared. Nobody is playing yet.');
+}
+
+/* ======================= FLIGHTS ======================= */
+// Top of Flights: the league night (date, course), counts, and adding a golfer by hand (the pro shop usually signs them up)
+function nightHeadHTML(){ const w=db.week, ps=weekPlayers();
+  return `<div class="card noprint"><div class="row" style="align-items:flex-end;gap:18px">
+      <div><label>League night</label><input type="date" value="${w.date}" onchange="db.week.date=this.value;save();render();syncSignups()"></div>
+      <div><label>Course</label><select onchange="db.week.courseId=this.value;db.week.flightsKey='';save();render()">${db.courses.map(c=>`<option value="${c.id}" ${c.id===w.courseId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div style="flex:1"></div>
+      <div class="stat"><span class="muted">Playing</span><b>${ps.length}</b></div>
+      <div class="stat"><span class="muted">Paid</span><b>${ps.filter(p=>p.paid).length}</b></div>
+      ${skinsOn()?`<div class="stat" style="margin-right:0"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div>`:''}</div>
+    <div style="margin-top:14px;max-width:460px"><label>+ Add a golfer <span class="muted" style="font-weight:400">(the pro shop usually does this)</span></label>
+      <input id="search" type="search" style="width:100%" placeholder="🔍 Type a name from the roster…" value="${esc(state.search)}" oninput="state.search=this.value;drawAdd()" autocomplete="off" data-form-type="other" data-1p-ignore data-lpignore="true">
+      <div id="addres">${addResHTML()}</div></div></div>`; }
+function addResHTML(){ const q=state.search.trim().toLowerCase(); if(q.length<2) return '';
+  const list=db.golfers.filter(g=>g.active!==false&&!db.week.players[g.id]&&g.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,8);
+  return list.map(g=>{ const m=playMissing(g);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g.name)}</b> <span class="muted">${showIndex(g.index)}</span></span>
+      ${m.length?`<span class="pill no">Missing ${esc(m.join(', '))}</span>`:`<button class="btn small" onclick="addTonight('${g.id}')">Add</button>`}</div>`; }).join('')
+    ||'<p class="muted" style="margin:6px 0 0">No one on the roster matches (or he is already playing).</p>'; }
+function drawAdd(){ const e=document.getElementById('addres'); if(e) e.innerHTML=addResHTML(); }
+function addTonight(id){ state.search=''; togglePlay(id); }
+// Popup for one golfer playing tonight: Paid, Skins, Strokes this week, Remove
+function golferPop(id){ const p=weekPlayers().find(x=>x.id===id), wp=db.week.players[id]; if(!p||!wp) return;
+  const old=document.getElementById('gPop'); if(old) old.remove();
+  const o=document.createElement('div'); o.id='gPop';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px';
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  const seg2=(on,a,b,fa,fb)=>`<div class="seg"><button class="${on?'on':''}" onclick="${fa}">${a}</button><button class="${on?'':'on'}" onclick="${fb}">${b}</button></div>`;
+  o.innerHTML=`<div class="card" style="max-width:460px;width:100%;margin:0">
+    <h2 style="margin-top:0">${esc(p.name)}</h2><p class="muted" style="margin-top:-6px">Handicap index ${showIndex(p.index)} · ${showStrokes(p.ch)} strokes tonight</p>
+    <label>Paid?</label>${seg2(p.paid,'✓ Paid','Not paid',`gpSet('${id}','paid',true)`,`gpSet('${id}','paid',false)`)}<br>
+    ${skinsOn()?`<label>Skins?</label>${seg2(p.skins,'In the skins','Out',`gpSet('${id}','skins',true)`,`gpSet('${id}','skins',false)`)}<br>`:''}
+    <label>Strokes this week <span class="muted" style="font-weight:400">(leave blank to use his handicap: ${showStrokes(p.chCalc)})</span></label>
+    <input inputmode="decimal" style="width:140px;text-align:center" value="${p.chOverride?esc(String(wp.ch)):''}" placeholder="${showStrokes(p.chCalc)}" onchange="setStrokes('${id}',this.value);golferPop('${id}')"><br><br>
+    <div style="display:flex;gap:10px"><button class="btn danger" style="flex:1" onclick="gpRemove('${id}')">Remove from tonight</button>
+      <button class="btn" style="flex:1" onclick="document.getElementById('gPop').remove()">Done</button></div></div>`;
+  document.body.appendChild(o); }
+function gpRemove(id){ const g=golfer(id); if(!confirm('Remove '+(g?g.name:'this golfer')+' from tonight?')) return; const e=document.getElementById('gPop'); if(e) e.remove(); togglePlay(id); }
+function gpSet(id,k,v){ const wp=db.week.players[id]; if(!wp||!!wp[k]===v) return golferPop(id); if(k==='paid') togglePaid(id); else toggleSkins(id); golferPop(id); }
+function rFlights(){
+  if(!db.courses.length) return needCourse();
+  const ps=weekPlayers(); if(!ps.length) return nightHeadHTML()+`<div class="card empty">Nobody is playing yet.<br><span class="muted">The pro shop signs golfers up for this night, or add one above.</span></div>`;
+  const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=ensureFlights();
+  return nightHeadHTML()+`<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A. Use ▲ ▼ to move a golfer to another flight. Click a name for Paid, Skins, Strokes or to remove him.</p>
+    <button class="btn ghost" onclick="if(confirm('Re-make flights by handicap? Any manual moves will be undone.')){ensureFlights(true);render()}">Re-make Flights</button>
+    <button class="btn" onclick="window.print()">Print</button></div>
+  <div class="flights">${fl.map((ids,fi)=>`<div class="card flight${flCls('L'+fi)}">${flHead('L'+fi,'Flight '+String.fromCharCode(65+fi),ids.length)}<div class="fl-body">
+    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>a.ch-b.ch).map(p=>`<div class="fl-row"><span class="nm"><a href="javascript:void 0" class="gname" onclick="golferPop('${p.id}')">${esc(p.name)}</a>
+        <span class="noprint">${p.paid?'':'<span class="pill no" style="font-size:.75rem">Not paid</span>'} ${p.skins?'<span class="pill" style="font-size:.75rem">Skins</span>':''}</span></span><span class="muted">${p.chOverride?'<b title="Strokes typed for this week">':''}${showStrokes(p.ch)}${p.chOverride?'</b>':''}</span>
+      <span class="noprint">${fi>0?`<button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},-1)">▲</button>`:''}${fi<fl.length-1?` <button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}
+  </div></div>`).join('')}</div>`+(db.settings.leagueDraw?leagueDrawHTML(ps):'');
+}
+function leagueDrawHTML(ps){
+  const w=db.week; if(!w.draw) w.draw={mode:'tee',size:4,first:'17:00',interval:10,order:'hcp',best:'last',groups:null}; if(!w.together) w.together=[];
+  return `<h2 class="noprint">Draw &amp; tee times</h2><div class="noprint">`+drawUI({title:`${lgName()||league.name} – ${fmtDate(w.date)}`,players:ps.map(p=>({id:p.id,name:p.name,ch:p.ch,sub:showStrokes(p.ch)})),
+    draw:w.draw,together:w.together,standings:null,canStandings:false,save:save,rerender:render})+'</div>';
+}
+// Flights that are folded shut (stay shut while you work; everything opens again when the page is reloaded)
+const closedFl=new Set();
+function flHead(key,title,count){ return `<h3 onclick="toggleFl(this,'${key}')"><span><span class="arr">▼</span>${title}</span><span class="muted">${count} players</span></h3>`; }
+function flCls(key){ return closedFl.has(key)?' closed':''; }
+function toggleFl(h,key){ const c=h.parentElement.classList.toggle('closed'); if(c) closedFl.add(key); else closedFl.delete(key); }
+// TESTING: fill every empty hole of this league night with a believable score for each golfer's strokes
+// (par, plus bogeys spread to match the handicap, a few birdies and doubles). Holes already typed are kept.
+function fillTestScores(){ const c=getCourse(db.week.courseId); if(!c) return;
+  const ps=weekPlayers().filter(p=>(db.week.scores[p.id]||[]).filter(v=>v>0).length<18); if(!ps.length) return;
+  if(!confirm(`Fill the empty holes of ${ps.length} scorecard${ps.length>1?'s':''} with made-up scores?\n\nThis is for testing. Scores you already typed stay as they are.`)) return;
+  ps.forEach(p=>{ const ch=Math.max(0,Math.round(p.ch||0)), sc=(db.week.scores[p.id]||[]).slice(0,18); while(sc.length<18) sc.push(0);
+    for(let h=0;h<18;h++){ if(+sc[h]>0) continue; const par=+c.pars[h]||4;
+      let s=par+Math.floor(ch/18)+((h+1)<=ch%18?1:0); const x=Math.random(); if(x<0.12) s-=1; else if(x>0.95) s+=2; else if(x>0.82) s+=1;
+      sc[h]=Math.max(1,s); }
+    db.week.scores[p.id]=sc; });
+  save(); render(); }
+function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!==id); f[fi+d].push(id); save(); render(); }
+
+/* ======================= SCORES ======================= */
+function rScores(){
+  const c=getCourse(db.week.courseId); if(!c) return needCourse();
+  const ps=weekPlayers(); if(!ps.length) return `<div class="card empty">Nobody is playing yet.<br><br><button class="btn big" onclick="go('flights')">Go to Flights</button></div>`;
+  const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=ensureFlights();
+  const order=fl.flatMap(ids=>ids.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name)));
+  if(!state.scoreId || !P[state.scoreId]) state.scoreId=order[0];
+  const filled=id=>(db.week.scores[id]||[]).filter(v=>v>0).length;
+  const tot=id=>(db.week.scores[id]||[]).reduce((a,b)=>a+(+b||0),0);
+  const list=fl.map((ids,fi)=>`<h4>Flight ${String.fromCharCode(65+fi)}</h4>`+ids.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name)).map(id=>
+    `<button class="${id===state.scoreId?'on':''}" onclick="state.scoreId='${id}';render()"><span>${esc(P[id].name)}</span>${filled(id)===18?`<span class="ok">${tot(id)} ✓</span>`:`<span class="muted">${filled(id)}/18</span>`}</button>`).join('')).join('');
+  const p=P[state.scoreId], s=db.week.scores[p.id]||[];
+  const half=(start,lbl)=>{
+    let h=`<div class="h lbl">Hole</div>`; for(let i=start;i<start+9;i++) h+=`<div class="h">${i+1}</div>`; h+=`<div class="h">${lbl}</div>`;
+    h+=`<div class="par lbl">Par</div>`; for(let i=start;i<start+9;i++) h+=`<div class="par">${c.pars[i]}</div>`; h+=`<div class="par">${c.pars.slice(start,start+9).reduce((a,b)=>a+b,0)}</div>`;
+    h+=`<div class="lbl">Score</div>`; for(let i=start;i<start+9;i++) h+=`<input id="h${i}" class="${c.pars[i]===3?'p3':''}" inputmode="numeric" autocomplete="off" value="${s[i]||''}" oninput="scoreInput(this,${i})" onfocus="this.select()">`;
+    h+=`<div class="tot" id="t${start}">${sumRange(s,start)||''}</div>`; return h;
+  };
+  const idx=order.indexOf(p.id);
+  const empty=ps.filter(p=>filled(p.id)<18).length;
+  return (empty?`<div class="row noprint" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" onclick="fillTestScores()">🧪 Fill all scorecards (test)</button></div>`:'')+`<div class="scoreLayout"><div class="plist card">${list}</div>
+  <div><div class="card">
+    <h2 style="margin-top:0">${esc(p.name)} <span class="muted" style="font-size:1rem">Strokes: ${showStrokes(p.ch)}${skinsOn()?` · ${p.skins?'In skins':'Not in skins'}`:''}</span></h2>
+    <div class="card-grid">${half(0,'Out')}</div>
+    <div class="card-grid">${half(9,'In')}</div>
+    <p class="muted" style="margin:0">Gold boxes are par 3s. Type a score and it jumps to the next hole (for a 1 on a hole, press Tab).</p>
+    <div class="bigtotals"><div>Gross<b id="tg">${tot(p.id)||'—'}</b></div><div>Handicap<b>${showStrokes(p.ch)}</b></div><div>Net<b id="tn">${filled(p.id)===18?num1(r1(tot(p.id)-p.ch)):'—'}</b></div></div>
+  </div>
+  <div class="row">${idx>0?`<button class="btn big ghost" onclick="state.scoreId='${order[idx-1]}';render()">◀ Previous Golfer</button>`:''}
+  <div style="flex:1"></div>${idx<order.length-1?`<button class="btn big" onclick="state.scoreId='${order[idx+1]}';render()">Next Golfer ▶</button>`:`<button class="btn big" onclick="go('results')">See Results ▶</button>`}</div>
+  </div></div>`;
+}
+function sumRange(s,start){let t=0;for(let i=start;i<start+9;i++)t+=(+s[i]||0);return t;}
+function scoreInput(el,h){
+  const v=el.value.replace(/\D/g,'').slice(0,2); el.value=v;
+  const id=state.scoreId, w=db.week; if(!w.scores[id]) w.scores[id]=Array(18).fill(null);
+  w.scores[id][h]=v?+v:null; save();
+  const s=w.scores[id], tot=s.reduce((a,b)=>a+(+b||0),0), filled=s.filter(x=>x>0).length;
+  const ch=weekPlayers().find(p=>p.id===id).ch;
+  document.getElementById('t0').textContent=sumRange(s,0)||''; document.getElementById('t9').textContent=sumRange(s,9)||'';
+  document.getElementById('tg').textContent=tot||'—'; document.getElementById('tn').textContent=filled===18?num1(r1(tot-ch)):'—';
+  const btn=document.querySelector('.plist button.on span:last-child');
+  if(btn){ btn.className=filled===18?'ok':'muted'; btn.textContent=filled===18?tot+' ✓':filled+'/18'; }
+  if(v && (v.length===2 || v!=='1') && h<17) document.getElementById('h'+(h+1)).focus();
+}
+function focusFirstEmpty(){ const ins=[...document.querySelectorAll('.card-grid input')]; const e=ins.find(i=>!i.value); if(e) e.focus(); }
+
+/* ======================= RESULTS ======================= */
+function rResults(){
+  if(state.viewWeek){ const wk=db.history.find(h=>h.id===state.viewWeek); if(wk) return `<div class="row noprint" style="margin-bottom:16px"><button class="btn ghost" onclick="state.viewWeek=null;state.tab='history';render()">◀ Back to History</button><div style="flex:1"></div><button class="btn" onclick="window.print()">Print</button></div>`+resultsHTML(wk.results); }
+  if(!getCourse(db.week.courseId)) return needCourse();
+  if(!weekPlayers().length) return `<div class="card empty">Nobody is playing yet.</div>`;
+  const res=computeResults();
+  return `<div class="row noprint" style="margin-bottom:16px"><div style="flex:1"></div>
+    <button class="btn ghost big" onclick="window.print()">🖨 Print Results</button>
+    <button class="btn big" onclick="publishWeek()">📣 Publish to Golfers</button></div>`+resultsHTML(res);
+}
+function resultsHTML(res){
+  const modeTxt={gross:'Gross only',net:'Net only',both:'Gross & Net'}[res.mode];
+  const payouts=Object.entries(res.payouts).map(([id,p])=>p).filter(p=>p.total>0.004).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+  let h=`<div class="print-only"><h1>${esc(league?(lgName()||league.name):'League')} Results</h1></div>
+  <div class="card"><h2 style="margin-top:0">${fmtDate(res.date)} · ${esc(res.courseName)}</h2>
+    <p class="muted" style="margin:-4px 0 14px">${res.playerCount} players · ${modeTxt} · ${res.places} place${res.places>1?'s':''}${res.noMoney?'':' paid'} per flight${res.noMoney?' · no money prizes':''}${res.noSkins?' · no skins':''}</p>
+    ${res.noMoney?'':`<div class="sumgrid">
+      <div class="sumbox"><h4>Collected tonight</h4>
+        <div class="sl"><span>Round prizes</span><b>${money(res.collectedRound)}</b></div>
+        ${res.noSkins?'':`<div class="sl"><span>Skins</span><b>${money(res.collectedSkins)}</b></div>`}
+        ${res.collectedPar3!=null&&!res.noSkins?`<div class="sl"><span>Par 3s</span><b>${money(res.collectedPar3)}</b></div>`:''}
+        <div class="sl tot"><span>Total</span><b>${money((+res.collectedRound||0)+(+res.collectedSkins||0)+(+res.collectedPar3||0))}</b></div></div>
+      ${res.noSkins?'':`<div class="sumbox"><h4>Par 3 pot</h4>
+        <div class="sl"><span>Carried in</span><b>${money(res.carryInTotal)}</b></div>
+        ${res.collectedPar3!=null?`<div class="sl"><span>Added tonight</span><b>${money(res.collectedPar3)}</b></div>`:''}
+        <div class="sl tot"><span>Rolls to next week</span><b>${money(res.rollover)}</b></div></div>`}
+      <div class="sumbox big"><h4>Paid out tonight</h4><b>${money(res.paid)}</b></div>
+    </div>`}</div>`;
+  if(res.warnings.length) h+=`<div class="warn"><b>Please check:</b><ul style="margin:6px 0 0">${res.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
+  if(!res.noMoney) h+=`<h2>Payouts</h2><div class="card">${payouts.length?`<table><tr><th>Golfer</th><th class="num">Round</th>${res.noSkins?'':'<th class="num">Skins</th><th class="num">Par 3</th>'}<th class="num">Total</th></tr>
+    ${payouts.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.round?money(p.round):''}</td>${res.noSkins?'':`<td class="num">${p.skins?money(p.skins):''}</td><td class="num">${p.par3?money(p.par3):''}</td>`}<td class="num money">${money(p.total)}</td></tr>`).join('')}</table>`:'<p class="muted">No payouts yet — enter scores.</p>'}</div>`;
+  if(!res.noSkins) h+=`<div class="noprint"><h2>Par 3 Skins (whole field)</h2><div class="card"><table><tr><th>Hole</th>${res.noMoney?'':'<th class="num">This week</th><th class="num">Carried in</th><th class="num">Pot</th>'}<th>Result</th></tr>
+    ${res.par3.map(p=>`<tr${p.winner?'':' class="noprint"'}><td><b>#${p.hole}</b></td>${res.noMoney?'':`<td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td><td class="num money">${money(p.pot)}</td>`}
+    <td>${p.winner?`<b>${esc(p.winnerName)}</b> with a ${p.low}`:p.low==null?'<span class="muted">No scores</span>':`Tied (${p.tied} with ${p.low}) — ${res.noMoney?'no skin':`<b>${money(p.pot)} rolls over</b>`}`}</td></tr>`).join('')}</table>${res.par3.some(p=>p.winner)?'':'<p class="print-only" style="margin:6px 0 0">No par 3 skin won tonight.</p>'}</div></div>`;
+  res.flights.forEach(f=>{
+    const sortKey=res.mode==='gross'?'gross':'net';
+    const rows=[...f.rows].sort((a,b)=>(b.complete-a.complete)||a[sortKey]-b[sortKey]||a.gross-b.gross);
+    const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
+    h+=`<h2>${f.name}</h2><div class="card">
+      <p class="muted" style="margin-top:0">${f.rows.length} players${res.noMoney?'':` · Round purse ${money(f.purse)}${res.mode==='both'?` (${money(f.purse/2)} gross / ${money(f.purse/2)} net)`:''}`}</p>
+      <table class="mt"><colgroup><col><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:16%">${res.noMoney?'':'<col style="width:13%">'}</colgroup>
+      <tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th>Prize</th>${res.noMoney?'':'<th class="num">Amount</th>'}</tr>
+      ${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${showStrokes(r.ch)}</td><td class="num">${r.complete?r.gross:'—'}</td><td class="num">${r.complete?num1(r.net):'—'}</td>
+        <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span>`:''}</td>${res.noMoney?'':`<td class="num money">${aw[r.id]?money(aw[r.id].amount):''}</td>`}</tr>`).join('')}</table>
+      ${res.noSkins?'':`<div class="noprint"><h3 style="margin-top:20px">Skins — ${f.skinsPlayers} in${res.noMoney?'':`, pot ${money(f.skinsPot)}`}, ${f.skinsWon} won${f.skinsWon&&!res.noMoney?` at ${money(f.skinValue)} each`:''}</h3>
+      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr${x.winner?'':' class="noprint"'}><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner&&!res.noMoney?money(f.skinValue):''}</td></tr>`).join('')}</table>${f.holes.some(x=>x.winner)?'':'<p class="print-only" style="margin:6px 0 0">No skins won.</p>'}</div>`}
+    </div>`;
+  });
+  // printed only: every skin won tonight, together at the bottom, one row per skin
+  const sk=[...res.par3.filter(p=>p.winner).map(p=>({what:'Par 3',hole:p.hole,name:p.winnerName,low:p.low,amt:p.pot})),
+    ...res.flights.flatMap(f=>f.holes.filter(x=>x.winner).map(x=>({what:f.name,hole:x.hole,name:x.winnerName,low:x.low,amt:f.skinValue})))];
+  if(!res.noSkins) h+=`<div class="print-only"><h2>Skins won</h2><div class="card">${sk.length?`<table class="mt"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:13%"><col style="width:15%"></colgroup>
+      <tr><th>Skin</th><th>Hole</th><th>Winner</th><th class="num">Score</th><th class="num">Amount</th></tr>
+      ${sk.map(x=>`<tr><td>${esc(x.what)}</td><td>#${x.hole}</td><td><b>${esc(x.name)}</b></td><td class="num">${x.low}</td><td class="num">${res.noMoney?'':money(x.amt)}</td></tr>`).join('')}</table>`:'<p style="margin:0">No skins won tonight.</p>'}
+    ${res.rollover>0.004?`<p style="margin:8px 0 0">Par 3 money not won tonight: <b>${money(res.rollover)}</b> rolls to next week.</p>`:''}
+    ${res.flights.some(f=>!f.skinsWon)?`<p class="muted" style="margin:6px 0 0">No flight skin won in ${res.flights.filter(f=>!f.skinsWon).map(f=>esc(f.name)).join(', ')}.</p>`:''}</div></div>`;
+  return h;
+}
+function golferUrl(){ return new URL('./',location.href).href+'?l='+league.slug; }
+function shopUrl(){ return new URL('./proshop.html',location.href).href+'?l='+league.slug; }
+async function saveShopCode(){ const v=document.getElementById('shopCode').value.trim();
+  if(v.length<4) return alert('Please type a code of at least 4 characters.');
+  const {error}=await sb.rpc('shop_set_code',{lid:league.id,code:v}); if(error){ console.error(error); return alert('Could not save the code. Please check the internet.'); }
+  alert('Pro shop code saved. Give it to the pro shop with the web address.'); render(); }
+function busy(msg){ document.getElementById('app').innerHTML=`<div class="card empty">${esc(msg)}</div>`; }
+// Saves the week to History, posts it for golfers, and alerts the golfers who played.
+async function publishWeek(){
+  const res=computeResults(); if(!res) return;
+  if(res.warnings.some(w=>w.includes('18 scores')) && !confirm('Some golfers do not have all 18 scores. Publish anyway?')) return;
+  const later=db.history.filter(x=>x.courseId===res.courseId && x.date>res.date);
+  if(later.length && !confirm('There are already saved weeks AFTER this date. Par 3 carryovers on those weeks will not match. Publish anyway?')) return;
+  const same=db.history.find(x=>x.date===res.date);
+  if(same && !confirm(`The week of ${fmtDate(res.date)} was already published. Replace it with these results?`)) return;
+  const sendAlert = same ? confirm('Send the alert to golfers again?') : true;
+  if(!same && !confirm(`Publish results for ${fmtDate(res.date)}?\n\nGolfers who played will get an alert on their phone.`)) return;
+
+  const c=getCourse(res.courseId), week=JSON.parse(JSON.stringify(db.week)), players={}, scores={};
+  weekPlayers().forEach(p=>{ players[p.id]={name:p.name,ch:p.ch,skins:p.skins}; scores[p.id]=week.scores[p.id]||[]; });
+  res.flights.forEach(f=>f.rows.forEach(r=>{ if(players[r.id]) players[r.id].flight=f.name; }));
+  // Golfers' copy: par 3 carry-over amounts stay on the admin side only (a winner still sees what he won)
+  const pubRes=JSON.parse(JSON.stringify(res));
+  pubRes.par3.forEach(p=>{ p.carryIn=null; p.base=null; if(!p.winner) p.pot=null; });
+  delete pubRes.rollover; delete pubRes.carryInTotal;
+  const pub={date:res.date,courseName:c.name,pars:c.pars,results:pubRes,players,scores};
+
+  busy('Publishing…');
+  const r1=await sb.from('published_weeks').upsert({league_id:league.id,week_date:res.date,data:pub,published_at:new Date().toISOString()});
+  const r2=await sb.from('public_roster').upsert({league_id:league.id,data:db.golfers.map(g=>({id:g.id,name:g.name,...(g.gcn?{gcn:String(g.gcn)}:{})}))});
+  if(r1.error||r2.error){ console.error(r1.error||r2.error); alert('Could not publish. Please check the internet connection and try again.'); return render(); }
+
+  if(same) db.history=db.history.filter(x=>x!==same);
+  db.history.push({id:uid('w'),date:res.date,courseId:res.courseId,savedAt:Date.now(),results:res,week,published:true});
+  save(); await flush();
+
+  let msg='Results are published for golfers.';
+  if(sendAlert){
+    busy('Sending alerts…');
+    const {data,error}=await sb.functions.invoke('send-push',{body:{leagueId:league.id,golferIds:[...Object.keys(players),...Object.keys(players).map(id=>(golfer(id)||{}).gcn).filter(Boolean)],title:`⛳ ${lgName()||league.name} results are posted`,body:`Results for ${fmtDate(res.date)} are up. Tap to see how you did.`,url:golferUrl()}});
+    if(error) { console.error(error); msg+='\n\nThe phone alerts could not be sent this time.'; }
+    else msg+=`\n\nAlert sent to ${data.sent} phone${data.sent===1?'':'s'}.`+(Object.keys(players).length>data.sent?` (Golfers who haven't turned on alerts won't get one.)`:'');
+  }
+  // The next league night is set up automatically: one week after the latest published week
+  const next=nextLeagueDate();
+  db.week=newWeek(db.week.courseId); db.week.date=next; state.scoreId=null; save();
+  go('history');
+  alert(msg+`\n\nThe next league night (${fmtDate(next)}) is ready on Flights.`);
+}
+function nextLeagueDate(){
+  const last=sortedHistory().map(h=>h.date).pop()||db.week.date;
+  const [y,m,d]=last.split('-').map(Number), t=new Date(y,m-1,d+7);
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+}
+function printQR(){
+  const box=document.getElementById('qrbox'); box.innerHTML='';
+  new QRCode(box,{text:golferUrl(),width:260,height:260,correctLevel:QRCode.CorrectLevel.M});
+  document.getElementById('qrsteps').innerHTML=INSTALL.steps('print').map((st,i)=>`<div class="st"><h3>${i+1}. ${st.title}</h3><p style="margin:0 0 8px">${st.text}</p>${st.pic}${st.extra||''}</div>`).join('');
+  document.getElementById('qraddr').textContent=golferUrl().replace(/^https?:\/\//,'');
+  document.querySelector('#qrsheet h1').textContent='⛳ Score Flight · '+league.name;
+  document.body.classList.add('qr-printing');
+  setTimeout(()=>{ window.print(); document.body.classList.remove('qr-printing'); },300);
+}
+async function setLeaguePw(){
+  const v=document.getElementById('lpw').value.trim();
+  if(v.length<4) return alert('Please use at least 4 letters or numbers.');
+  if(db.settings.leaguePassword && !confirm('Change the league password? Every golfer will need to type the new one.')) return;
+  const {error}=await sb.rpc('set_league_password',{lid:league.id,pw:v});
+  if(error){ console.error(error); return alert('Could not set the password. Please check the internet and try again.'); }
+  db.settings.leaguePassword=v; save(); render(); alert('League password set to: '+v);
+}
+function signOutAsk(){ if(confirm('Sign out of Score Flight Admin?\n\nYou will need the email and password to sign in again.')) signOut(); }
+async function signOut(){ if(dirty) await flush(); await sb.auth.signOut(); location.reload(); }
+
+/* ======================= ROSTER ======================= */
+function rRoster(){
+  const c=getCourse(db.week.courseId);
+  const list=[...db.golfers].sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div class="card"><h3>Add a golfer</h3><div class="row">
+    <div style="flex:2;min-width:240px"><label>Name</label><input id="newName" style="width:100%" placeholder="First Last" onkeydown="if(event.key==='Enter')document.getElementById('newIdx').focus()"></div>
+    <div><label>Handicap index</label><input id="newIdx" style="width:160px" placeholder="e.g. 12.4" onkeydown="if(event.key==='Enter')addGolfer()"></div>
+    <button class="btn big" onclick="addGolfer()">+ Add Golfer</button></div>
+    <p class="muted" style="margin-bottom:0">For a plus handicap, type a + sign, e.g. <b>+2.1</b></p></div>
+  <details class="card"><summary style="font-size:1.1rem;font-weight:700;cursor:pointer">Add many golfers at once (paste a list)</summary>
+    <p class="muted">One golfer per line: name, then a comma, then the index. Example: <b>John Smith, 12.4</b>. Golfers already on the roster get their index updated.</p>
+    <textarea id="bulk"></textarea><br><br><button class="btn" onclick="bulkAdd()">Add These Golfers</button></details>
+  <h2>Roster (${list.length} golfers)</h2>
+  <div class="card"><input style="width:100%;margin-bottom:10px" placeholder="🔍  Find a golfer…" oninput="filterRoster(this.value)">
+  <table id="rosterTable"><tr><th>Name</th><th>Handicap index</th>${c?`<th class="num">Strokes</th>`:''}<th></th></tr>
+  ${list.map(g=>`<tr data-name="${esc(g.name.toLowerCase())}"><td style="display:flex;gap:8px;align-items:center"><input value="${esc(g.name)}" style="flex:1" onchange="editGolfer('${g.id}','name',this.value)"><span class="pill no" style="visibility:${g.test?'visible':'hidden'}">TEST</span></td>
+    <td><input value="${showIndex(g.index)==='—'?'':showIndex(g.index)}" style="width:120px" onchange="editGolfer('${g.id}','index',this.value)"></td>
+    ${c?`<td class="num">${g.index==null?'—':showStrokes(courseHcp(g.index,c))}</td>`:''}
+    <td><button class="btn small danger" onclick="delGolfer('${g.id}')">Delete</button></td></tr>`).join('')}</table></div>`;
+}
+function filterRoster(q){ q=q.toLowerCase(); document.querySelectorAll('#rosterTable tr[data-name]').forEach(tr=>tr.style.display=tr.dataset.name.includes(q)?'':'none'); }
+function addGolfer(){
+  const n=document.getElementById('newName').value.trim(), iv=document.getElementById('newIdx').value;
+  if(!n) return alert('Please type a name.');
+  const idx=parseIndex(iv); if(idx==null) return alert('Please type a handicap index, like 12.4');
+  if(db.golfers.some(g=>g.name.toLowerCase()===n.toLowerCase()) && !confirm(n+' is already on the roster. Add anyway?')) return;
+  db.golfers.push({id:uid('g'),name:n,index:idx,active:true}); save(); render(); document.getElementById('newName').focus();
+}
+// Paste a list: "Name, index" per line. Names already on the roster get their index updated (no duplicates).
+// A line with no index (e.g. "Jayden Deveau,") adds the golfer with a blank handicap.
+function bulkAdd(){
+  const lines=document.getElementById('bulk').value.split('\n').map(l=>l.trim()).filter(Boolean);
+  let added=0, updated=0, bad=[];
+  for(const l of lines){
+    const cut=Math.max(l.lastIndexOf(','),l.lastIndexOf('\t'));
+    let name=l, idx=null;
+    if(cut>=0){ name=l.slice(0,cut).trim(); const t=l.slice(cut+1).trim();
+      if(t!==''){ idx=parseIndex(t); if(idx==null){ bad.push(l); continue; } } }
+    else { const m=l.match(/^(.*\S)\s+([+]?-?\d+(\.\d+)?)$/); if(m){ name=m[1]; idx=parseIndex(m[2]); } }
+    name=name.replace(/\s+/g,' ').trim(); if(!name){ bad.push(l); continue; }
+    const g=db.golfers.find(x=>x.name.toLowerCase()===name.toLowerCase());
+    if(g){ if(idx!=null) g.index=idx; updated++; }
+    else { db.golfers.push({id:uid('g'),name,index:idx,active:true}); added++; }
+  }
+  save(); render();
+  alert(`Added ${added} golfer(s).`+(updated?` Updated ${updated} already on the roster.`:'')+(bad.length?`\n\nCould not read these lines:\n${bad.join('\n')}`:''));
+}
+function editGolfer(id,k,v){ const g=golfer(id); if(k==='name'){ if(!v.trim()) return render(); g.name=v.trim(); } else { const n=parseIndex(v); if(n==null && String(v).trim()!==''){alert('Please type a number like 12.4');return render();} g.index=n; } save(); render(); }
+function delGolfer(id){ const g=golfer(id); if(!confirm(`Delete ${g.name} from the roster?`)) return; db.golfers=db.golfers.filter(x=>x.id!==id); delete db.week.players[id]; save(); render(); }
+
+/* ======================= HISTORY ======================= */
+function rHistory(){
+  const hist=sortedHistory().reverse();
+  if(!hist.length) return `<div class="card empty">No weeks published yet. After entering scores, go to <b>Results</b> and press <b>Publish to Golfers</b>.</div>`;
+  const season={};
+  hist.forEach(wk=>{ for(const id in wk.results.payouts){ const p=wk.results.payouts[id]; const g=golfer(id);
+    if(!season[id]) season[id]={name:g?g.name:p.name,round:0,skins:0,par3:0,total:0,weeks:0};
+    const s=season[id]; s.round+=p.round; s.skins+=p.skins; s.par3+=p.par3; s.total+=p.total; } });
+  hist.forEach(wk=>Object.keys(wk.week.players||{}).forEach(id=>{ if(season[id]) season[id].weeks++; }));
+  const money_list=Object.values(season).filter(s=>s.total>0.004).sort((a,b)=>b.total-a.total);
+  return `<h2 style="margin-top:0">Saved weeks</h2><div class="card"><table><tr><th>Date</th><th>Course</th><th class="num">Players</th>${moneyOn()?'<th class="num">Paid out</th>':''}<th></th></tr>
+    ${hist.map(wk=>`<tr><td><b>${fmtDate(wk.date)}</b></td><td>${esc(wk.results.courseName)}</td><td class="num">${wk.results.playerCount}</td>${moneyOn()?`<td class="num">${money(wk.results.paid)}</td>`:''}
+    <td style="white-space:nowrap"><button class="btn small" onclick="state.tab='results';state.viewWeek='${wk.id}';render()">View</button>
+    <button class="btn small ghost" onclick="reopenWeek('${wk.id}')">Fix scores</button>
+    <button class="btn small danger" onclick="delWeek('${wk.id}')">Delete</button></td></tr>`).join('')}</table></div>
+  ${moneyOn()?`<h2>Season money list</h2><div class="card"><table><tr><th>#</th><th>Golfer</th><th class="num">Played</th><th class="num">Round</th>${skinsOn()?'<th class="num">Skins</th><th class="num">Par 3</th>':''}<th class="num">Total</th></tr>
+    ${money_list.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.name)}</b></td><td class="num">${s.weeks}</td><td class="num">${money(s.round)}</td>${skinsOn()?`<td class="num">${money(s.skins)}</td><td class="num">${money(s.par3)}</td>`:''}<td class="num money">${money(s.total)}</td></tr>`).join('')}</table></div>`:''}`;
+}
+function reopenWeek(id){
+  const wk=db.history.find(h=>h.id===id);
+  const hasCurrent=Object.keys(db.week.players).length;
+  if(!confirm(`Load ${fmtDate(wk.date)} back in to fix scores?`+(hasCurrent?'\n\nThe week you are working on now (not published) will be replaced.':'')+'\n\nWhen done, press "Publish to Golfers" again to replace it.')) return;
+  db.week=JSON.parse(JSON.stringify(wk.week)); state.scoreId=null; save(); go('scores');
+}
+async function delWeek(id){
+  const wk=db.history.find(h=>h.id===id);
+  if(!confirm(`Permanently delete the week of ${fmtDate(wk.date)}? Golfers will no longer see it. This cannot be undone.`)) return;
+  const {error}=await sb.from('published_weeks').delete().eq('league_id',league.id).eq('week_date',wk.date);
+  if(error){ console.error(error); return alert('Could not delete. Please check the internet and try again.'); }
+  db.history=db.history.filter(h=>h.id!==id); save(); render();
+}
+
+/* ======================= SETTINGS ======================= */
+function rSettings(){
+  const s=db.settings;
+  const ec=state.editCourse;
+  const p3n=(getCourse(db.week.courseId)||{pars:[3,3,3,3]}).pars.filter(x=>x===3).length;
+  const sk=skinsOn(), mo=moneyOn();
+  const used=(+s.roundFee||0)+(sk?(+s.skinsFee||0)+(+s.par3Fee||0)*p3n:0), left=(+s.entryFee||0)-used;
+  const yn=(on,fa,fb,a='Yes',b='No')=>`<div class="seg"><button class="${on?'on':''}" onclick="${fa}">${a}</button><button class="${on?'':'on'}" onclick="${fb}">${b}</button></div>`;
+  return `<h2 style="margin-top:0">⛳ League name</h2><div class="card">
+    <input value="${esc(lgName())}" style="width:100%;max-width:420px" placeholder="e.g. Men's League" onchange="setLeagueName(this.value)">
+    <p class="muted" style="margin-bottom:0">Shown on the main menu.</p></div>
+  <h2>🏌️ Pro shop</h2><div class="card">
+    <p class="muted" style="margin-top:0">The pro shop registers golfers for tournaments and signs them up for league nights, on their own computer. They type the pro shop code once.</p>
+    <label>Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600"></span></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span class="pwwrap" style="display:inline-block;width:280px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a new code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
+      <button class="btn" onclick="saveShopCode()">Save Code</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
+      <button class="btn ghost" onclick="window.open(shopUrl(),'_blank')">Open Pro Shop Page</button>
+      <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button></div></div>
+  <h2>Courses</h2>
+  ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
+    ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
+      <td style="white-space:nowrap"><button class="btn small" onclick="editCourse('${c.id}')">Edit</button> <button class="btn small danger" onclick="delCourse('${c.id}')">Delete</button></td></tr>`).join('')}</table><br>`:'<p class="muted">No course yet.</p>'}
+    <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
+  <h2>Skins &amp; prizes</h2><div class="card">
+    <label>Is there a skins game?</label>${yn(sk,'setOpt(\'skins\',true)','setOpt(\'skins\',false)')}
+    <p class="muted" style="margin:6px 0 16px">${sk?'Flight skins and par 3 skins are played. Each golfer can be in or out of the skins each night.':'No skins at all: no flight skins and no par 3 skins.'}</p>
+    <label>Are prizes paid in money?</label>${yn(mo,'setOpt(\'money\',true)','setOpt(\'money\',false)','Money prizes','No money')}
+    <p class="muted" style="margin:6px 0 0">${mo?'Entry fees and payouts are worked out below.':'Results show the winners and places only, with no dollar amounts.'}</p></div>
+  ${mo?`<h2>Money</h2><div class="card"><div class="row">
+    <div><label>Entry fee per golfer ($)</label><input type="number" min="0" step="1" value="${s.entryFee??''}" style="width:150px" onchange="setNum('entryFee',this.value)"></div>
+    <div><label>Gross + net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.roundFee}" style="width:150px" onchange="setNum('roundFee',this.value)"></div>
+    ${sk?`<div><label>Flight skins ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee}" style="width:150px" onchange="setNum('skinsFee',this.value)"></div>
+    <div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee??0}" style="width:150px" onchange="setNum('par3Fee',this.value)"></div>`:''}</div>
+    <p style="margin-bottom:0">Each golfer pays <b>${money(s.entryFee)}</b>: ${money(s.roundFee)} gross &amp; net prizes${sk?` + ${money(s.skinsFee)} flight skins + ${money(s.par3Fee)} × ${p3n} par 3s`:''} = <b>${money(used)}</b> paid out.
+      ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the league).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the entry fee.</b>`:''}</p>
+    ${sk?`<p class="muted" style="margin-bottom:0">Gross &amp; net prizes and flight skins are paid inside each flight, from that flight's own golfers. Flight skins are gross and skip the par 3s. Each par 3 is a skin for the whole field that rolls over to next week until someone wins it outright.</p>${carrySettingsHTML()}`:'<p class="muted" style="margin-bottom:0">Gross &amp; net prizes are paid inside each flight, from that flight\'s own golfers.</p>'}</div>`:''}
+  <h2>Handicaps</h2><div class="card">
+    <label>How is net score worked out?</label><div class="seg">${[['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']].map(([k,l])=>`<button class="${(s.hcpMethod||'index')===k?'on':''}" onclick="setHcpMethod('${k}')">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin-bottom:0">${(s.hcpMethod||'index')==='index'
+      ?'Net = score minus the Golf Canada handicap index exactly, decimal included (like Golf Genius from June 10, 2026). Example: index 18.7 shoots 92 → net 73.3.'
+      :'The Golf Canada handicap is converted with your course\'s slope and rating (like the Golf Canada app does) before it is subtracted. Example: handicap 18.0 on slope 125, rating 71.5, par 72 gets 19 strokes.'}</p></div>
+  <h2>Prizes</h2><div class="card">
+    <label>${mo?'Pay prizes for':'Prizes for'}</label><div class="seg">${[['gross','Gross only'],['net','Net only'],['both','Gross & Net']].map(([k,l])=>`<button class="${s.mode===k?'on':''}" onclick="db.settings.mode='${k}';save();render()">${l}</button>`).join('')}</div>
+    ${s.mode==='both'?(mo?'<p class="muted">Each flight\'s round money is split 50/50 between gross and net. A golfer can only win one prize — he gets the one that pays more.</p>':'<p class="muted">A golfer can only win one prize.</p>'):''}
+    <br><label>When golfers tie for a prize</label><div class="seg">${[['cardoff','Card-off (last 9, 6, 3, 1)'],['split',mo?'Split the money':'Share the place']].map(([k,l])=>`<button class="${(s.tieRule||'cardoff')===k?'on':''}" onclick="db.settings.tieRule='${k}';save();render()">${l}</button>`).join('')}</div>
+    <p class="muted">${(s.tieRule||'cardoff')==='cardoff'?'Ties are broken on the last 9 holes, then the last 6, last 3 and the 18th (for net, with the same share of the handicap). Only if still tied is the '+(mo?'money split.':'place shared.'):(mo?'Tied golfers share the prize money for the places they cover equally.':'Tied golfers share the place.')}</p>
+    <label>Number of places ${mo?'paid ':''}in each flight</label><div class="seg">${[1,2,3].map(n=>`<button class="${s.places===n?'on':''}" onclick="db.settings.places=${n};save();render()">${n} place${n>1?'s':''}</button>`).join('')}</div>
+    ${mo?`<br><label>Percentage for each place (must add up to 100)</label><div class="row">
+    ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
+    <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div>`:''}</div>
+  <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to play</label>
+    <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin-bottom:0">Golfers who are missing something can't be signed up or added until the Course Directory is updated.</p></div>
+  <h2>Draw &amp; tee times on league nights</h2><div class="card">
+    <div class="seg">${[['off','Off – golfers pick their own group'],['on','On']].map(([k,l])=>`<button class="${(db.settings.leagueDraw?'on':'off')===k?'on':''}" onclick="db.settings.leagueDraw=${k==='on'};save();render()">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin-bottom:0">When on, the <b>2. Flights</b> page also makes the draw (groups and tee times) for the night.</p></div>
+  <h2>Back up &amp; restore</h2><div class="card"><p class="muted" style="margin-top:0">Everything is saved online automatically. A backup file is extra safety: make one now and then and keep it on a USB stick or in your email.</p>
+    <div class="row"><button class="btn big" onclick="backup()">⬇ Back Up Data</button>
+    <label class="btn big ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--green);font-size:1.3rem">⬆ Restore From Backup<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this)"></label></div></div>
+  <h2>Clear this week</h2><div class="card"><p class="muted" style="margin-top:0">Not needed on a normal night: publishing the results starts the next week automatically.
+    Only use this if this week was set up wrong and you want to remove everyone from tonight and erase this week's scores.</p>
+    <button class="btn danger" onclick="clearWeekConfirm()">Clear this week</button></div>
+  <h2>Account</h2><div class="card"><p class="muted" style="margin-top:0">You are working on <b style="color:var(--ink)">${esc(league.name)}</b>.</p>
+    <div class="row"><button class="btn big ghost" onclick="switchLeague()">Switch League / Create Another</button><button class="btn big danger" onclick="signOut()">Sign Out</button></div></div>`;
+}
+function setHcpMethod(k){ db.settings.hcpMethod=k; if(db.week.flights) db.week.flightsKey=''; save(); render(); }
+function setOpt(k,v){ db.settings[k]=v; save(); render(); }
+function setNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Please enter a number.'); db.settings[k]=n; save(); render(); }
+function setPct(i,v){ db.settings.pct[db.settings.places][i]=parseFloat(v)||0; save(); render(); }
+function editCourse(id){
+  const c=id?getCourse(id):null;
+  state.editCourse=c?JSON.parse(JSON.stringify(c)):{id:null,name:'',slope:null,rating:null,pars:Array(18).fill(null),startCarry:{}};
+  render();
+}
+function courseForm(c){
+  const v=x=>x==null||x===''?'':x;
+  const parRow=start=>{let h='';for(let i=start;i<start+9;i++)h+=`<div>${i+1}</div>`;
+    for(let i=start;i<start+9;i++)h+=`<input id="par${i}" inputmode="numeric" maxlength="1" value="${v(c.pars[i])}" oninput="parInput(this,${i})">`;return h;};
+  return `<div class="card"><h3>${c.id?'Edit course':'Add a course'}</h3><div class="row">
+    <div style="flex:2;min-width:240px"><label>Course name</label><input style="width:100%" value="${esc(c.name)}" oninput="state.editCourse.name=this.value"></div>
+    <div><label>Slope</label><input type="number" style="width:140px" value="${v(c.slope)}" oninput="state.editCourse.slope=this.value===''?null:+this.value"></div>
+    <div><label>Rating</label><input type="number" step="0.1" style="width:140px" value="${v(c.rating)}" oninput="state.editCourse.rating=this.value===''?null:+this.value"></div></div>
+    <br><label>Par for each hole (total <span id="parTotal">${coursePar(c)||'—'}</span>)</label><div class="pars">${parRow(0)}</div><br><div class="pars">${parRow(9)}</div>
+    <br><div class="row"><button class="btn big" onclick="saveCourse()">Save Course</button><button class="btn big ghost" onclick="state.editCourse=null;render()">Cancel</button></div></div>`;
+}
+function setStartCarry(cid,h,v){ const c=getCourse(cid); if(!c) return; c.startCarry=c.startCarry||{}; c.startCarry[h]=Math.max(0,+v||0); save(); render(); }
+// Par 3 carry-over (shown in Settings → Money): what each par 3 is worth now, and any rollover from before this program
+function carrySettingsHTML(){
+  const cs=db.courses.filter(c=>c.pars.some(p=>p===3)); if(!cs.length) return '';
+  return `<h3 style="margin-top:22px">Par 3 carry-over</h3>
+    <p class="muted" style="margin-top:0">Money carried over on each par 3 right now. Type an amount in “From before” only if your league had a rollover before using this program.</p>
+    ${cs.map(c=>`${cs.length>1?`<div style="font-weight:800;margin:10px 0 4px">${esc(c.name)}</div>`:''}<div class="row">
+      ${c.pars.map((p,i)=>p===3?i:-1).filter(i=>i>=0).map(i=>`<div><label>Hole ${i+1} – now <b>${money(carryFor(c,i,'9999-12-31'))}</b></label>
+        <input type="number" min="0" style="width:150px" value="${(c.startCarry||{})[i]||''}" placeholder="From before: 0" onchange="setStartCarry('${c.id}',${i},this.value)"></div>`).join('')}</div>`).join('')}`;
+}
+// Typing a par updates the total and jumps to the next hole (without redrawing the form)
+function parInput(el,i){
+  const d=el.value.replace(/[^0-9]/g,'').slice(-1); el.value=d;
+  const c=state.editCourse; c.pars[i]=d?+d:null;
+  document.getElementById('parTotal').textContent=coursePar(c)||'—';
+  if(d && i<17) document.getElementById('par'+(i+1)).focus();
+}
+function saveCourse(){
+  const c=state.editCourse;
+  if(!c.name.trim()) return alert('Please type the course name.');
+  if(c.pars.some(p=>!(p>=3&&p<=6))) return alert('Each hole par should be 3, 4, 5 or 6.');
+  if(!(c.slope>=55&&c.slope<=155)) return alert('Slope should be between 55 and 155.');
+  if(!(c.rating>50&&c.rating<90)) return alert('Please check the course rating (e.g. 71.2).');
+  c.name=c.name.trim();
+  if(c.id){ const i=db.courses.findIndex(x=>x.id===c.id); db.courses[i]=c; }
+  else { c.id=uid('c'); db.courses.push(c); }
+  if(!db.week.courseId) db.week.courseId=c.id;
+  state.editCourse=null; save(); render();
+}
+function delCourse(id){
+  if(db.history.some(h=>h.courseId===id)) return alert('This course has saved weeks in History, so it cannot be deleted.');
+  if(!confirm('Delete this course?')) return;
+  db.courses=db.courses.filter(c=>c.id!==id); if(db.week.courseId===id) db.week.courseId=(db.courses[0]||{}).id||null; save(); render();
+}
+function backup(){
+  const blob=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`ScoreFlight-backup-${todayStr()}.json`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function restore(inp){
+  const f=inp.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.golfers||!d.settings) throw 0;
+      if(!confirm(`Restore this backup? It has ${d.golfers.length} golfers and ${(d.history||[]).length} saved weeks.\n\nEverything currently in the program will be replaced.`)) return;
+      const pw=db.settings.leaguePassword; db=d; normalize(); db.settings.leaguePassword=pw; save(); render(); alert('Backup restored.'); }
+    catch(e){ alert('That file is not a Score Flight league backup.'); } };
+  r.readAsText(f);
+}
+
+/* ======================= COURSE DIRECTORY ======================= */
+// The course's full golfer list, loaded from the course's spreadsheet (Excel .xlsx or .csv).
+// Stored in its own private table (course_directory), only readable by this league's admin.
+let dir;            // undefined = not loaded yet, null = nothing saved yet, else {file, loadedAt, cols, people}
+let dirErr=false;
+const DIR_SKIP=/^id\b|encrypted|^handle$/i;
+const dget=(p,re)=>{ for(const k in p) if(re.test(k)) return p[k]; return ''; };
+const dName=p=>p._name;
+const dIndex=p=>dget(p,/^(handicap )?index$/i);
+const dClub=p=>dget(p,/affiliation|club/i);
+const dPhone=p=>dget(p,/phone/i);
+const dEmail=p=>dget(p,/e-?mail$/i);
+const dGcn=p=>dget(p,/golf canada/i);
+const dGender=p=>{ const g=String(dget(p,/^gender$|^sex$/i)).toUpperCase(); return g.startsWith('M')?'M':g.startsWith('F')||g.startsWith('W')?'F':''; };
+const normName=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
+function dRoster(p){ const gc=String(dGcn(p)||''), n=normName(dName(p));
+  return db.golfers.find(g=>gc&&g.gcn&&String(g.gcn)===gc) || db.golfers.find(g=>normName(g.name)===n); }
+
+async function loadDir(){
+  dirErr=false;
+  const {data,error}=await sb.from('course_directory').select('data').eq('league_id',league.id).maybeSingle();
+  if(error){ console.error(error); dirErr=true; } else { dir=data?data.data:null; dirMaps=null; fillGcn(); }
+  if(state.area==='league'&&['directory','flights'].includes(state.tab)) render();
+}
+// Quick lookups into the Course Directory, and the Golf Canada # of each roster golfer
+let dirMaps=null;
+function dirIndexes(){ if(dirMaps||!dir) return dirMaps; const byG={}, byN={};
+  dir.people.forEach(p=>{ const g=String(dGcn(p)||'').replace(/\D/g,''); if(g) byG[g]=p; const n=normName(p._name); if(!byN[n]) byN[n]=p; });
+  return dirMaps={byG,byN}; }
+function dirFor(g){ const m=dirIndexes(); if(!m) return null; const gc=String(g.gcn||'').replace(/\D/g,''); return (gc&&m.byG[gc])||m.byN[normName(g.name)]||null; }
+function fillGcn(){ if(!dir||!db) return; let n=0;
+  db.golfers.forEach(g=>{ if(g.gcn) return; const p=dirFor(g), gc=p&&String(dGcn(p)||'').replace(/\D/g,''); if(gc){ g.gcn=gc; n++; } });
+  if(n) save(); }
+// What a golfer is missing to be allowed to play (empty = OK). Only when the rule is on and a directory is loaded.
+function playMissing(g){ if(db.settings.requireInfo===false||!dir) return [];
+  const p=dirFor(g); if(!p) return ['not in the Course Directory'];
+  const m=[]; if(!String(dEmail(p)).includes('@')) m.push('email'); if(!dGcn(p)) m.push('Golf Canada #');
+  if(g.index==null&&parseIndex(dIndex(p))==null) m.push('handicap'); return m; }
+function openDirectory(){ state.tab='directory'; render(); window.scrollTo(0,0); }
+
+// ---- reading the spreadsheet ----
+async function unzipFile(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf), td=new TextDecoder(), out={};
+  let e=-1; for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--) if(dv.getUint32(i,true)===0x06054b50){ e=i; break; }
+  if(e<0) throw new Error('not a zip');
+  let p=dv.getUint32(e+16,true); const n=dv.getUint16(e+10,true);
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    out[name]=async()=>{ const s=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true), raw=u8.subarray(s,s+csize);
+      if(method===0) return td.decode(raw);
+      return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+  }
+  return out;
+}
+async function readXlsx(buf){
+  const z=await unzipFile(buf), xml=async n=>z[n]?new DOMParser().parseFromString(await z[n](),'application/xml'):null;
+  const shared=[]; const sst=await xml('xl/sharedStrings.xml');
+  if(sst) for(const si of sst.getElementsByTagName('si')) shared.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  let sheet='xl/worksheets/sheet1.xml';
+  try{ const wb=await xml('xl/workbook.xml'), rels=await xml('xl/_rels/workbook.xml.rels');
+    const first=wb.getElementsByTagName('sheet')[0], rid=first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);
+    if(rel){ const t=rel.getAttribute('Target'); sheet=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,''); } }catch(_){}
+  if(!z[sheet]) sheet=Object.keys(z).find(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n));
+  const ws=await xml(sheet), rows=[];
+  for(const r of ws.getElementsByTagName('row')){
+    const row=[];
+    for(const c of r.getElementsByTagName('c')){
+      const ref=c.getAttribute('r')||'', letters=(ref.match(/^[A-Z]+/)||[''])[0];
+      let col=row.length; if(letters){ col=0; for(const ch of letters) col=col*26+ch.charCodeAt(0)-64; col--; }
+      const t=c.getAttribute('t'), v=c.getElementsByTagName('v')[0];
+      let val= t==='s'?shared[+(v&&v.textContent)]: t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''): t==='b'?(v&&v.textContent==='1'?'TRUE':'FALSE'): v?v.textContent:'';
+      row[col]=val??'';
+    }
+    rows.push([...row].map(x=>x??''));
+  }
+  return rows;
+}
+function readCsv(text){
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){ const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; }
+    else if(ch==='"') q=true; else if(ch===','){ row.push(cell); cell=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; }
+    else cell+=ch; }
+  if(cell||row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function buildDirectory(rows,file){
+  const is=(v,re)=>re.test(String(v||'').trim());
+  let h=rows.findIndex(r=>r.some(v=>is(v,/^first name$/i))&&r.some(v=>is(v,/^last name$/i)));
+  if(h<0) h=rows.findIndex(r=>r.some(v=>is(v,/^(name|golfer|player)$/i)));
+  if(h<0) return null;
+  const hdr=rows[h].map(v=>String(v||'').trim());
+  const fi=hdr.findIndex(v=>/^first name$/i.test(v)), li=hdr.findIndex(v=>/^last name$/i.test(v)), ni=hdr.findIndex(v=>/^(name|golfer|player)$/i.test(v));
+  const cols=hdr.map((name,i)=>({name,i})).filter(c=>c.name&&!DIR_SKIP.test(c.name));
+  const excelDate=v=>{ const d=new Date(Date.UTC(1899,11,30)+(+v)*864e5); return d.toISOString().slice(0,10); };
+  const people=[];
+  for(const r of rows.slice(h+1)){
+    const name=(fi>=0?[r[fi],r[li]].map(x=>String(x||'').trim()).filter(Boolean).join(' '):String(r[ni]||'').trim()).replace(/\s+/g,' ');
+    if(!name) continue;
+    const p={_name:name};
+    for(const c of cols){ let v=String(r[c.i]??'').trim(); if(!v) continue;
+      if(/date|birth/i.test(c.name)&&/^\d{5}(\.\d+)?$/.test(v)) v=excelDate(v);
+      p[c.name]=v; }
+    people.push(p);
+  }
+  people.sort((a,b)=>(dget(a,/^last name$/i)||a._name).localeCompare(dget(b,/^last name$/i)||b._name)||a._name.localeCompare(b._name));
+  return {file,loadedAt:new Date().toISOString(),cols:cols.map(c=>c.name),people};
+}
+async function loadDirFile(inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  let d=null;
+  try{ const rows=/\.csv$/i.test(f.name)?readCsv(await f.text()):await readXlsx(await f.arrayBuffer()); d=buildDirectory(rows,f.name); }
+  catch(e){ console.error(e); return alert('Could not read that file. Please choose the course\'s Excel spreadsheet (.xlsx) or a .csv file.'); }
+  if(!d||!d.people.length) return alert('Could not find the golfer list in that file. It needs a "First Name" and "Last Name" column (or a "Name" column).');
+  if(!confirm(`Load ${d.people.length} golfers from "${f.name}"?`+(dir?`\n\nThis replaces the list loaded on ${new Date(dir.loadedAt).toLocaleDateString()}. Your league roster is not changed.`:'\n\nYour league roster is not changed.'))) return;
+  setStatus('Saving…');
+  const {error}=await sb.from('course_directory').upsert({league_id:league.id,data:d,updated_at:new Date().toISOString()});
+  if(error){ console.error(error); setStatus('⚠ NOT SAVED – check internet','bad'); return alert('Could not save the directory. Please check the internet and try again.'); }
+  setStatus('✓ Saved','ok');
+  dir=d; render();
+  const on=d.people.filter(dRoster), diff=on.filter(p=>{ const i=parseIndex(dIndex(p)); return i!=null&&i!==dRoster(p).index; });
+  alert(`${d.people.length} golfers loaded.\n\n${on.length} of them are on your league roster`+(diff.length?`, and ${diff.length} of those have a different handicap index than your roster.`:'.'));
+}
+
+// ---- the screen ----
+function rDirectory(){
+  const top=`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📇 Course Directory</h2>
+    <button class="btn ghost" onclick="go('settings')">◀ Back to Settings</button></div><br>`;
+  const loadBtn=t=>`<label class="btn big${dir?' ghost':''}" style="display:inline-flex;align-items:center;margin:0;${dir?'color:var(--green);':''}font-size:1.3rem">${t}<input type="file" accept=".xlsx,.csv" style="display:none" onchange="loadDirFile(this)"></label>`;
+  if(dir===undefined){ if(dirErr) return top+`<div class="card empty">Could not open the directory. Please check the internet.<br><br><button class="btn big" onclick="dir=undefined;dirErr=false;loadDir();render()">Try Again</button></div>`;
+    loadDir(); return top+'<div class="card empty">Loading…</div>'; }
+  if(!dir) return top+`<div class="card empty">No course spreadsheet loaded yet.<br><br>Load the course's golfer spreadsheet (the Excel file from the pro shop) to see everyone here.<br><br>${loadBtn('⬆ Load Spreadsheet')}</div>`;
+  const S=state.dir, ppl=dir.people;
+  const clubs=[...new Set(ppl.map(dClub).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const rows=ppl.map((p,i)=>{
+    const g=dRoster(p), idx=parseIndex(dIndex(p)), diff=g&&idx!=null&&idx!==g.index, ph=dPhone(p);
+    const act=!g?`<button class="btn small" onclick="dirAdd(${i})">+ Add to league</button>`
+      :diff?`<button class="btn small ghost" onclick="dirUpdate(${i})">Update handicap ${showIndex(g.index)} → ${showIndex(idx)}</button>`
+      :`<span class="pill yes">✓ In league</span>`;
+    return `<tr data-s="${esc(normName(p._name+' '+dEmail(p))+' '+String(ph).replace(/\D/g,'')+' '+String(dGcn(p)).replace(/\D/g,''))}" data-g="${dGender(p)}" data-c="${esc(dClub(p))}" data-r="${g?1:0}">
+      <td><button class="linkbtn" onclick="dirShow(${i})">${esc(p._name)}</button></td><td class="num">${idx==null?'—':showIndex(idx)}</td>
+      <td>${esc(dClub(p))}</td><td style="white-space:nowrap">${ph?`<a href="tel:${esc(String(ph).replace(/[^\d+]/g,''))}">${esc(ph)}</a>`:''}</td><td style="white-space:nowrap">${act}</td></tr>`;
+  }).join('');
+  return top+`<div class="card"><div class="row" style="justify-content:space-between;align-items:center">
+      <div><b style="font-size:1.3rem">${ppl.length} golfers</b><div class="muted">From “${esc(dir.file)}”, loaded ${new Date(dir.loadedAt).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})}</div></div>
+      ${loadBtn('⬆ Load Newer Spreadsheet')}</div></div>
+    <div class="card"><input id="dirQ" type="search" style="width:100%" placeholder="🔍  Search by name, email or phone…" value="${esc(S.q)}" oninput="state.dir.q=this.value;dirFilter()">
+      <div class="row" style="margin-top:14px;align-items:center">
+        <div class="seg">${[['','Everyone'],['M','Men'],['F','Women']].map(([k,l])=>`<button class="${S.g===k?'on':''}" onclick="state.dir.g='${k}';dirFilter(true)">${l}</button>`).join('')}</div>
+        <select onchange="state.dir.club=this.value;dirFilter()"><option value="">All clubs</option>${clubs.map(c=>`<option ${S.club===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+        <select onchange="state.dir.r=this.value;dirFilter()">${[['','On roster or not'],['1','On the league roster'],['0','Not on the league roster']].map(([k,l])=>`<option value="${k}" ${S.r===k?'selected':''}>${l}</option>`).join('')}</select>
+        <b id="dirCount" class="muted"></b></div></div>
+    <div class="card"><table id="dirTable"><thead><tr><th>Name</th><th class="num">Index</th><th>Club</th><th>Phone</th><th>League</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function dirFilter(segs){
+  const S=state.dir, q=normName(S.q), qd=S.q.replace(/\D/g,''); let n=0;
+  document.querySelectorAll('#dirTable tbody tr').forEach(tr=>{
+    const ok=(!q||tr.dataset.s.includes(q)||(qd.length>=3&&tr.dataset.s.includes(qd)))&&(!S.g||tr.dataset.g===S.g)&&(!S.club||tr.dataset.c===S.club)&&(!S.r||tr.dataset.r===S.r);
+    tr.style.display=ok?'':'none'; if(ok) n++; });
+  const c=document.getElementById('dirCount'); if(c) c.textContent=`Showing ${n}`;
+  if(segs) document.querySelectorAll('.seg button').forEach((b,i)=>{ b.classList.toggle('on',['','M','F'][i]===S.g); });
+}
+function dirRerender(){ const y=window.scrollY; render(); window.scrollTo(0,y); }
+function dirAdd(i){
+  const p=dir.people[i]; if(dRoster(p)) return;
+  const idx=parseIndex(dIndex(p)), g={id:uid('g'),name:p._name,index:idx,active:true}; const gc=dGcn(p); if(gc) g.gcn=String(gc);
+  db.golfers.push(g); save(); dirClose(); dirRerender();
+}
+function dirUpdate(i){
+  const p=dir.people[i], g=dRoster(p), idx=parseIndex(dIndex(p)); if(!g||idx==null) return;
+  g.index=idx; if(!g.gcn&&dGcn(p)) g.gcn=String(dGcn(p)); if(db.week.flights) db.week.flightsKey='';
+  save(); dirClose(); dirRerender();
+}
+function dirShow(i){
+  const p=dir.people[i], g=dRoster(p), idx=parseIndex(dIndex(p));
+  const val=(k,v)=>/e-?mail$/i.test(k)?`<a href="mailto:${esc(v)}">${esc(v)}</a>`:/phone/i.test(k)?`<a href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">${esc(v)}</a>`:esc(v);
+  const act=!g?`<button class="btn big" onclick="dirAdd(${i})">+ Add to League Roster</button>`
+    :idx!=null&&idx!==g.index?`<button class="btn big" onclick="dirUpdate(${i})">Update Handicap ${showIndex(g.index)} → ${showIndex(idx)}</button>`
+    :`<span class="pill yes" style="font-size:1.05rem">✓ On the league roster</span>`;
+  let el=document.getElementById('dirPop'); if(!el){ el=document.createElement('div'); el.id='dirPop'; el.className='pop noprint'; el.onclick=e=>{ if(e.target===el) dirClose(); }; document.body.appendChild(el); }
+  el.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${esc(p._name)}</h2><button class="btn ghost" onclick="dirClose()">✕ Close</button></div>
+    <table style="margin:14px 0">${dir.cols.filter(k=>p[k]).map(k=>`<tr><th style="width:40%">${esc(k)}</th><td>${val(k,p[k])}</td></tr>`).join('')}</table>${act}</div>`;
+  el.style.display='flex';
+}
+function dirClose(){ const el=document.getElementById('dirPop'); if(el) el.style.display='none'; }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') dirClose(); });
+
+/* ======================= TEST GOLFERS ======================= */
+const FIRST=['Mike','Dave','Steve','John','Bob','Tom','Jim','Bill','Rick','Paul','Mark','Gary','Larry','Dan','Ken','Ron','Joe','Frank','Pete','Greg'];
+const LAST=['Anderson','Baker','Carter','Dupont','Evans','Fisher','Gagnon','Harris','Irving','Jensen','Kelly','Leblanc','Murphy','Nolan','Olsen','Parker','Quinn','Roy','Sullivan','Tremblay','Walsh','Young'];
+function addTestGolfers(){
+  let seed=42; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  const used=new Set(db.golfers.map(g=>g.name.toLowerCase())); let added=0, i=0;
+  while(added<100 && i<FIRST.length*LAST.length){
+    const name=FIRST[i%FIRST.length]+' '+LAST[(i*7+Math.floor(i/FIRST.length))%LAST.length]; i++;
+    if(used.has(name.toLowerCase())) continue; used.add(name.toLowerCase());
+    const idx=Math.round((Math.pow(rnd(),0.9)*40 - 4)*10)/10;   // spread from about +4 to 36
+    db.golfers.push({id:uid('g'),name,index:idx,active:true,test:true}); added++;
+  }
+  return added;
+}
+function addTestGolfersBtn(){ if(db.golfers.some(g=>g.test) && !confirm('Test golfers are already on the roster. Add another 100?')) return; const n=addTestGolfers(); save(); render(); alert(`Added ${n} test golfers.`); }
+function removeTestGolfers(){
+  const n=db.golfers.filter(g=>g.test).length; if(!n) return alert('There are no test golfers on the roster.');
+  if(!confirm(`Remove all ${n} test golfers from the roster? Your real golfers stay.`)) return;
+  db.golfers.forEach(g=>{ if(g.test){ delete db.week.players[g.id]; delete db.week.scores[g.id]; } });
+  db.golfers=db.golfers.filter(g=>!g.test); db.week.flightsKey=''; save(); render();
+}
+
+/* ======================= SIGN IN, LEAGUES & START ======================= */
+let league=null;   // the league being worked on: {id, slug, name}
+const app=()=>document.getElementById('app');
+const lsGet=k=>{ try{return localStorage.getItem(k);}catch(e){return null;} };
+const lsSet=(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){} };
+const box=inner=>`<div class="card" style="max-width:580px;margin:40px auto">${inner}</div>`;
+function signedOutLook(){
+  document.getElementById('nav').style.display='none'; document.getElementById('qBtn').style.display='none';
+  document.querySelector('header h1').textContent='⛳ Score Flight';
+  document.getElementById('hdrInfo').textContent=''; setStatus('');
+}
+function showStart(){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">⛳ Score Flight</h2>
+    <p class="muted">Flights, scores, payouts, and results on your golfers' phones.</p>
+    <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button>
+    <p class="muted" style="text-align:center;margin:22px 0 0">New club? <a href="#" style="color:var(--green);font-weight:700" onclick="showCreate();return false">Create an account</a></p>`);
+}
+function showLogin(msg){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Sign in</h2>
+    ${msg?`<div class="warn">${esc(msg)}</div>`:''}
+    <label>Email</label><input id="em" type="email" autocomplete="username" style="width:100%"><br><br>
+    <label>Password</label><span class="pwwrap"><input id="pw" type="password" autocomplete="current-password" style="width:100%;padding-right:64px" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
+    <button class="btn big" style="width:100%" onclick="doLogin()">Sign In</button><br><br>
+    <button class="btn ghost" onclick="showStart()">◀ Back</button>`);
+  document.getElementById('em').focus();
+}
+function togglePw(b){ const i=b.previousElementSibling, show=i.type==='password'; i.type=show?'text':'password'; b.classList.toggle('on',show); b.title=b.ariaLabel=show?'Hide password':'Show password'; i.focus(); }
+function showCreate(msg){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Create your club's account</h2>
+    <p class="muted">One account runs your club's tournaments, leagues, pro shop and golfer app. The email and password you choose here are how you sign in to Score Flight Admin.</p>
+    ${msg?`<div class="warn">${esc(msg)}</div>`:''}
+    <label>Club name</label><input id="ln" style="width:100%" placeholder="e.g. Clare Golf & Country Club"><br><br>
+    <label>Your email</label><input id="em" type="email" autocomplete="username" style="width:100%"><br><br>
+    <label>Choose a password (at least 8 characters)</label><span class="pwwrap"><input id="pw" type="password" autocomplete="new-password" style="width:100%;padding-right:64px"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
+    <label>Type the password again</label><span class="pwwrap"><input id="pw2" type="password" autocomplete="new-password" style="width:100%;padding-right:64px" onkeydown="if(event.key==='Enter')doCreate()"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
+    <button class="btn big" style="width:100%" onclick="doCreate()">Create Account</button><br><br>
+    <button class="btn ghost" onclick="showStart()">◀ Back</button>`);
+  document.getElementById('ln').focus();
+}
+async function doCreate(){
+  const name=document.getElementById('ln').value.trim(), email=document.getElementById('em').value.trim(),
+        password=document.getElementById('pw').value, pw2=document.getElementById('pw2').value;
+  if(!name) return alert('Please type your club\'s name.');
+  if(!/^\S+@\S+\.\S+$/.test(email)) return alert('Please type a valid email address.');
+  if(password.length<8) return alert('The password needs at least 8 characters.');
+  if(password!==pw2) return alert('The two passwords are not the same. Please type them again.');
+  lsSet('ml.pendingLeague',name);   // the league is created right after the first sign-in
+  busy('Creating your account…');
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split(/[?#]/)[0]}});
+  if(error){
+    if(/already/i.test(error.message)){   // existing login: if the password matches, just add the league to it
+      const r=await sb.auth.signInWithPassword({email,password});
+      if(!r.error) return afterLogin();
+      lsSet('ml.pendingLeague',null);
+      return showCreate('That email already has a Score Flight account. Please go back and sign in with it.');
+    }
+    lsSet('ml.pendingLeague',null);
+    return showCreate('Could not create the login: '+error.message);
+  }
+  if(!data.session) return showCode(email);
+  afterLogin();
+}
+async function doLogin(){
+  const email=document.getElementById('em').value.trim(), password=document.getElementById('pw').value;
+  busy('Signing in…');
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error){ if(!/confirm/i.test(error.message)) return showLogin('That email or password is not right. Please try again.');
+    await sb.auth.resend({type:'signup',email}); return showCode(email,'',"Your email isn't confirmed yet, so we just sent you a new code."); }
+  afterLogin();
+}
+// New account: the confirmation email has a 6-digit code to type here (no link to click)
+function showCode(email,err,note){
+  signedOutLook(); window._suEmail=email;
+  app().innerHTML=box(`<h2 style="margin-top:0">📧 Check your email</h2>
+    <p>${note?esc(note)+' ':''}We emailed a <b>6-digit code</b> to <b>${esc(email)}</b>. Open the email, then type the code here.</p>
+    ${err?`<div class="warn">${esc(err)}</div>`:''}
+    <label>Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="width:100%;font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doCode()"><br><br>
+    <button class="btn big" style="width:100%" onclick="doCode()">Confirm My Account</button><br><br>
+    <div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" onclick="resendCode()">Send me a new code</button>
+    <button class="btn ghost" style="flex:1" onclick="showStart()">◀ Back</button></div>`);
+  document.getElementById('otp').focus();
+}
+async function doCode(){ const email=window._suEmail, token=(document.getElementById('otp').value||'').replace(/\D/g,'');
+  if(token.length<6) return showCode(email,'Please type the whole code.');
+  busy('Checking the code…');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'signup'});
+  if(error) return showCode(email,'That code is not right or has expired. Check the newest email, or press "Send me a new code".');
+  afterLogin(); }
+async function resendCode(){ const email=window._suEmail; const {error}=await sb.auth.resend({type:'signup',email});
+  showCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':'',error?'':'We sent a new code.'); }
+async function myLeagues(){
+  const {data,error}=await sb.from('leagues').select('id,slug,name').order('created_at');
+  if(error) throw error; return data;
+}
+async function afterLogin(showList){
+  let ls;
+  try{ ls=await myLeagues(); }
+  catch(e){ console.error(e); app().innerHTML=box(`<p>Could not reach the league database. Please check the internet connection.</p><button class="btn big" onclick="location.reload()">Try Again</button>`); return; }
+  const pending=lsGet('ml.pendingLeague');
+  if(pending){ lsSet('ml.pendingLeague',null); return createLeague(pending); }
+  if(!ls.length){   // no club: make sure the login still exists (a deleted account can stay "signed in" on this computer)
+    const {data:u,error:ue}=await sb.auth.getUser();
+    if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
+    return showNewLeague(); }
+  const last=ls.find(l=>l.id===lsGet('ml.lastLeague'));
+  if(!showList && ls.length===1) return openLeague(ls[0]);
+  if(!showList && last) return openLeague(last);
+  showPicker(ls);
+}
+function showPicker(ls){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Which league?</h2>
+    ${ls.map(l=>`<button class="btn big ghost" style="width:100%;margin-bottom:10px;text-align:left" onclick='openLeague(${JSON.stringify(l).replace(/'/g,"&#39;")})'>⛳ ${esc(l.name)}</button>`).join('')}
+    <br><button class="btn big" style="width:100%" onclick="showNewLeague()">+ Create Another League</button><br><br>
+    <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+}
+function showNewLeague(){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Create a league</h2>
+    <p class="muted">You'll be this league's admin, using the login you're signed in with.</p>
+    <label>League name</label><input id="ln" style="width:100%" placeholder="e.g. Seniors" onkeydown="if(event.key==='Enter')createLeague(this.value)"><br><br>
+    <button class="btn big" style="width:100%" onclick="createLeague(document.getElementById('ln').value)">Create League</button><br><br>
+    <div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" onclick="afterLogin(true)">◀ Back</button>
+    <button class="btn ghost" style="flex:1" onclick="signOut()">Sign Out</button></div>`);
+  document.getElementById('ln').focus();
+}
+async function createLeague(name){
+  name=String(name||'').trim(); if(!name) return alert('Please type the league name.');
+  busy('Creating '+name+'…');
+  const {data,error}=await sb.rpc('create_league',{league_name:name});
+  if(error){ console.error(error); alert('Could not create the league. Please check the internet and try again.'); return showNewLeague(); }
+  openLeague(data);
+}
+async function openLeague(l){
+  if(dirty) await flush();
+  league=l; lsSet('ml.lastLeague',l.id); dir=undefined; dirErr=false; dirMaps=null;
+  state={area:'league',tab:'flights',search:'',scoreId:null,editCourse:null,viewWeek:null,dir:{q:'',g:'',club:'',r:''}};
+  if(window.T){ T.view='list'; T.id=null; T.manager=false; }
+  document.querySelector('header h1').textContent='⛳ '+l.name;
+  document.title=l.name+' – Admin';
+  busy('Opening '+l.name+'…');
+  let fresh;
+  try{ fresh=await loadRemote(); }catch(e){ console.error(e); app().innerHTML=box(`<p>Could not load the league. Please check the internet connection.</p><button class="btn big" onclick="location.reload()">Try Again</button>`); return; }
+  if(fresh) db.testSeeded=true;
+  if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
+  if(fresh) await flush(); else { setStatus('✓ Saved','ok'); syncRoster(); }
+  state.area='home';   // new and existing accounts both start on the main menu
+  loadDir(); syncSignups();
+  document.getElementById('nav').style.display='';
+  document.getElementById('qBtn').style.display='';
+  render();
+
+}
+async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
+// The top bar's height, so things that stay in view (the scorecard) sit just under it
+function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.documentElement.style.setProperty('--navh',(nav.offsetHeight||0)+'px'); }
+(function(){ const nav=document.getElementById('nav'); if(!nav) return;
+  if(window.ResizeObserver) new ResizeObserver(setNavH).observe(nav);
+  window.addEventListener('resize',setNavH);
+  // also after every page is drawn (the top bar changes between the Men's League and tournament pages)
+  new MutationObserver(()=>requestAnimationFrame(setNavH)).observe(nav,{childList:true,subtree:true,attributes:true}); })();
+(async function boot(){
+  const cfg=window.LEAGUE_CONFIG||{};
+  if(!window.supabase || !cfg.supabaseUrl || !cfg.supabaseAnonKey){
+    app().innerHTML='<div class="card empty">This app is not connected to its online database yet (config.js), or there is no internet connection.</div>'; return;
+  }
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) afterLogin(); else showStart();
+})();
+</script>
+<script src="tournament.js?v=20261216105606"></script>
+</body>
+</html>

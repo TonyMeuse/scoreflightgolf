@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Flight Pro Shop</title>
+<link rel="icon" href="admin-icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-512.png">
+<link rel="manifest" href="proshop.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Pro Shop">
+<meta name="application-name" content="Pro Shop">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>window.APP_VERSION='20261216105606';</script>
+<script src="update-check.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{
+    --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
+    --gold:#c99a2e; --gold-light:#fff6e0; --red:#b3261e; --red-light:#fbe9e7;
+    --ink:#1b1f1c; --muted:#5b665e; --line:#cfd8d1; --bg:#f4f6f3; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{font-size:20px}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+  header{background:var(--green);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{margin:0;font-size:1.35rem;flex:1}
+  header .who{opacity:.85;font-size:.9rem}
+  main{max-width:1150px;margin:0 auto;padding:18px 16px 60px}
+  h2{margin:26px 0 10px;font-size:1.25rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .muted{color:var(--muted)}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  label{display:block;font-weight:700;margin:0 0 6px}
+  input,select{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--green)}
+  .btn{font:inherit;font-weight:700;border:2px solid var(--green);background:var(--green);color:#fff;border-radius:12px;padding:10px 16px;cursor:pointer}
+  .btn.big{font-size:1.05rem;padding:13px 20px}
+  .btn.ghost{background:#fff;color:var(--green)}
+  .btn.small{padding:6px 12px;font-size:.9rem}
+  .btn.danger{border-color:var(--red);background:#fff;color:var(--red)}
+  .btn.gold{border-color:var(--gold);background:var(--gold)}
+  table{border-collapse:collapse;width:100%}
+  th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:.85rem;font-weight:700;background:var(--green-light);color:var(--green-dark)}
+  .pill.no{background:var(--red-light);color:var(--red)}
+  .pill.gold{background:var(--gold-light);color:#7a5a12}
+  .warn{background:var(--gold-light);border:2px solid var(--gold);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+  .bad{background:var(--red-light);border:2px solid var(--red);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+  .res{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .res .nm{font-weight:700}
+  .stats{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;min-width:130px}
+  .stat b{display:block;font-size:1.6rem}
+  .tlist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:10px;gap:10px}
+  label.tick{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;cursor:pointer;white-space:nowrap}
+  label.tick input{width:22px;height:22px}
+  .pwwrap{position:relative;display:inline-block}
+  .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.2rem;cursor:pointer;padding:6px}
+  tr.new td{background:var(--gold-light)}
+  .seg{display:inline-flex;border:2px solid var(--green);border-radius:12px;overflow:hidden}
+  .seg button{font:inherit;font-weight:700;border:0;background:#fff;color:var(--green);padding:9px 16px;cursor:pointer}
+  .seg button.on{background:var(--green);color:#fff}
+  #print{display:none}
+  @media print{ header,main{display:none!important} #print{display:block} #print th,#print td{font-size:12px;padding:4px 6px} }
+  @media (max-width:700px){ html{font-size:17px} }
+</style>
+</head>
+<body>
+<header><h1 id="title">🏌️ Score Flight · Pro Shop</h1><span class="who" id="who"></span><span id="hdrBtns"></span></header>
+<main id="app"><div class="card muted">Loading…</div></main>
+<div id="print"></div>
+<script>
+/* The pro shop's page: register golfers for tournaments. Golfers registered here show up right away in the
+   league program, which makes the flights and the draw. One pro shop code opens every tournament. */
+const $=id=>document.getElementById(id), app=()=>$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseIndex(v){ v=String(v??'').trim(); if(v==='') return null; const plus=v.startsWith('+'); const n=parseFloat(v.replace('+','').replace(',','.')); if(isNaN(n)) return null; return plus?-n:n; }
+function showIndex(n){ if(n==null) return '—'; return n<0?'+'+(-n).toFixed(1):(+n).toFixed(1); }
+function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); }
+const gender=g=>{ const x=String(g||'').trim().toLowerCase(); return !x?'':/^(f|w|l)/.test(x)?'F':'M'; };
+function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); const t=(h*60+(m||0)+add)%(1440), H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
+function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
+
+const cfg=window.LEAGUE_CONFIG||{};
+const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', view:'all', keep:new Set(), adding:false, last:null, busy:0 };
+let sb=null;
+const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
+window.isBusySaving=()=>S.busy>0;
+
+function boot(){
+  if(!window.supabase||!cfg.supabaseUrl){ app().innerHTML='<div class="card">Could not connect. Please check the internet and reload.</div>'; return; }
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:false}});
+  S.slug=new URLSearchParams(location.search).get('l')||store.get('ml.shop.slug');
+  if(!S.slug){ showCode(); return; }
+  store.set('ml.shop.slug',S.slug);
+  S.code=store.get('ml.shop.code.'+S.slug);
+  if(S.code) showList(); else showCode();
+}
+function header(){
+  $('who').textContent='';
+  $('hdrBtns').innerHTML=S.code?`${S.t||S.lg?'<button class="btn ghost small" onclick="showList()">◀ Back</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
+}
+function showCode(msg){ S.onList=false; S.lg=false;
+  S.t=null; header(); $('title').textContent='🏌️ Score Flight · Pro Shop';
+  app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto">${msg?`<div class="bad">${esc(msg)}</div>`:''}
+    <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
+    <span class="pwwrap" style="width:100%"><input id="code" type="password" style="width:100%;padding-right:56px" autocomplete="off" onkeydown="if(event.key==='Enter')enterCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
+    <button class="btn big" style="width:100%" onclick="enterCode()">Open</button></div>`;
+  $('code').focus();
+}
+async function enterCode(){ const v=$('code').value.trim(); if(!v) return;
+  if(!S.slug){ const f=await sb.rpc('shop_find',{code:v});
+    if(f.error||!f.data){ showCode(f.error&&!/wrong code/i.test(f.error.message)?'Could not reach the database. Please check the internet.':'That pro shop code is not right. Ask the league admin.'); return; }
+    S.slug=f.data; store.set('ml.shop.slug',S.slug); }
+  S.code=v; const ok=await showList(); if(ok) store.set('ml.shop.code.'+S.slug,v); }
+function signOut(){ if(!confirm('Lock this page? The pro shop code will be needed to open it again.')) return; store.set('ml.shop.code.'+S.slug,null); S.code=null; S.t=null; showCode(); }
+async function rpc(fn,args){ const r=await sb.rpc(fn,{s:S.slug,code:S.code,...args}); if(r.error&&/wrong code/i.test(r.error.message)){ store.set('ml.shop.code.'+S.slug,null); S.code=null; showCode('That pro shop code is not right (or it was changed). Please type it again.'); throw r.error; } return r; }
+
+/* ---------- list of tournaments ---------- */
+// quiet = the automatic refresh: no "Loading…", and the page is only redrawn when something changed
+async function showList(quiet){
+  if(!quiet){ S.t=null; S.lg=false; S.onList=true; app().innerHTML='<div class="card muted">Loading…</div>'; }
+  let r, w; try{ [r,w]=await Promise.all([rpc('shop_tourns',{}),rpc('shop_league_week',{})]); }catch(e){ return false; }
+  S.lw=w&&!w.error?w.data:null;
+  if(quiet){ if(r.error||S.t||S.lg||!S.onList) return false; const sig=JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]); if(sig===S.listSig) return true; S.listSig=sig; }
+  else S.listSig=r.error?null:JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]);
+  if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
+  S.league=r.data.league; S.list=(r.data.tournaments||[]).filter(t=>!(t.settings&&t.settings.archived)); header();   // archived tournaments are not shown $('title').textContent='🏌️ Score Flight · Pro Shop';
+  const lw=S.lw;
+  app().innerHTML=`${lw&&lw.date?`<h2 style="margin-top:0">League</h2><div class="tlist"><button class="btn big ghost" onclick="openLW()"><span>⛳ League night: ${fmtDate(lw.date)}<br><small class="muted" style="font-weight:400">${lw.course?esc(lw.course)+' · ':''}sign golfers up for this night</small></span>
+      <span style="text-align:right">${lw.signups.length} signed up<br><span class="pill">${lw.signups.filter(x=>x.data&&x.data.paid).length} paid</span></span></button></div>`:''}
+    <h2 style="${lw&&lw.date?'':'margin-top:0'}">Tournaments</h2>${S.list.length?`<div class="tlist">${S.list.map(t=>{ const st=t.settings||{}, max=+st.maxPlayers||0, dates=(t.dates||[]).slice(0,st.rounds||1).filter(Boolean);
+      return `<button class="btn big ghost" onclick="openT('${t.id}')"><span>🏆 ${esc(t.name)} ${t.year||''}<br><small class="muted" style="font-weight:400">${dates.map(fmtDate).join(' · ')||'No date yet'} · ${{men:'Men only',women:'Women only'}[st.gender]||'Men & women'}</small></span>
+        <span style="text-align:right">${t.count}${max?' / '+max:''} registered<br>${st.regOpen===false?'<span class="pill no">Closed</span>':'<span class="pill">Open</span>'}</span></button>`; }).join('')}</div>`
+    :'<div class="card muted">No tournaments yet. The league admin creates them in Score Flight Admin.</div>'}`;
+  return true;
+}
+
+/* ---------- men's league: sign golfers up for the next league night ---------- */
+// The night is the "League night" date on League Admin → Flights. Sign-ups go in their own table; League Admin picks them up.
+async function openLW(){ S.onList=false; S.t=null; S.lg=true; S.lq=''; S.lrq=''; S.lview='all'; S.lkeep=new Set(); S.llast=null;
+  app().innerHTML='<div class="card muted">Opening…</div>'; if(!await loadLW()) return; if(!S.dir) loadDir(); renderLW(); window.scrollTo(0,0); }
+async function loadLW(){ let r; try{ r=await rpc('shop_league_week',{}); }catch(e){ return false; }
+  if(r.error||!r.data){ app().innerHTML='<div class="card">Could not open the men\'s league. Please check the internet.<br><br><button class="btn" onclick="openLW()">Try Again</button></div>'; return false; }
+  S.lw=r.data; return true; }
+const lwSigned=()=>new Map((S.lw.signups||[]).map(x=>[x.gid,x]));
+const lwG=id=>(S.lw.golfers||[]).find(g=>g.id===id)||(()=>{ const x=(S.lw.signups||[]).find(y=>y.gid===id); return x&&x.data&&x.data.newGolfer?{id,...x.data.newGolfer}:null; })();
+const normN=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
+// Same rule as League Admin's Check-In: on the master list with an email, a Golf Canada # and a handicap
+function lwMissing(g){ if(S.lw.requireInfo===false||!S.dir) return [];
+  const gc=String(g.gcn||'').replace(/\D/g,''), p=(gc&&S.dir.find(d=>d.gcn===gc))||S.dir.find(d=>normN(d.name)===normN(g.name));
+  if(!p) return ['not on the master list']; const m=[]; if(!p.hasEmail) m.push('email'); if(!p.gcn) m.push('Golf Canada #');
+  if(g.index==null&&parseIndex(p.index)==null) m.push('handicap'); return m; }
+function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>({...x,g:lwG(x.gid)})).filter(x=>x.g);
+  header(); $('title').textContent='⛳ League night – '+fmtDate(lw.date);
+  const nPaid=list.filter(x=>x.data.paid).length;
+  let h=`<p class="muted" style="margin-top:0">${lw.course?esc(lw.course)+' · ':''}League night ${fmtDate(lw.date)} (set by the league admin on Flights)</p>
+    <div class="stats"><div class="stat">Signed up<b>${list.length}</b></div><div class="stat">Paid<b>${nPaid}</b></div><div class="stat">Not paid<b>${list.length-nPaid}</b></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost small" onclick="lwAddTest(45)">🧪 Add 45 test golfers</button>${list.some(x=>x.data.test)?`<button class="btn ghost small" onclick="lwRemoveTest()">🗑 Remove test golfers (${list.filter(x=>x.data.test).length})</button>`:''}</div>
+    <h2>Sign up a golfer</h2><div class="card"><input id="lq" name="lookup-lq" type="search" style="width:100%" placeholder="🔍  Search the league roster…" value="${esc(S.lq)}" oninput="S.lq=this.value;drawLWResults()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
+      <div id="lresults" style="margin-top:8px"></div></div>
+    <h2>Signed up for ${fmtDate(lw.date)} (${list.length})</h2>`;
+  const tab=(k,l,n)=>`<button class="btn small ${S.lview===k?'':'ghost'}" style="white-space:nowrap" onclick="S.lview='${k}';S.lkeep.clear();renderLW()">${l} (${n})</button>`;
+  if(list.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="lrq" name="lookup-lrq" type="search" style="width:260px;max-width:100%" placeholder="🔍 Search for signed-up golfer" value="${esc(S.lrq)}" oninput="S.lrq=this.value;filterLW()" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
+    ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',list.length-nPaid)}${tab('all','All golfers',list.length)}</div><div id="lrqNone" class="card muted" style="display:none">No signed-up golfer matches.</div>`;
+  const lsk=lw.skins!==false;   // the league's Settings → "Is there a skins game?"
+  h+=list.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>Golfer</th><th>Index</th>${lsk?'<th>Skins</th>':''}<th>Paid</th><th></th></tr>
+    ${list.map((x,i)=>`<tr data-lid="${x.gid}"${x.data.paid?' data-paid="1"':''} data-n="${esc(String(x.g.name).toLowerCase())}" class="${S.llast===x.gid?'new':''}"><td class="muted">${i+1}</td>
+      <td><b style="cursor:pointer;text-decoration:underline dotted" onclick="lwPop('${x.gid}')">${esc(x.g.name)}</b>${lsk&&x.data.skins===false?' <span class="pill" style="background:#39d353;color:#08310f;font-weight:800">No skins</span>':''}</td><td>${showIndex(x.g.index)}</td>
+      ${lsk?`<td><label class="tick"><input type="checkbox" ${x.data.skins!==false?'checked':''} onchange="lwSet('${x.gid}','skins',this.checked)"> In</label></td>`:''}
+      <td><label class="tick"><input type="checkbox" ${x.data.paid?'checked':''} onchange="lwSet('${x.gid}','paid',this.checked)"> Paid</label></td>
+      <td><button class="btn small danger" onclick="lwRemove('${x.gid}')">Remove</button></td></tr>`).join('')}</table></div>`:'<div class="card muted">Nobody signed up yet.</div>';
+  app().innerHTML=h; drawLWResults(); filterLW(); }
+function lwResultsHTML(){ const q=S.lq.trim().toLowerCase(), sg=lwSigned();
+  if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters.</p>';
+  const list=(S.lw.golfers||[]).filter(g=>String(g.name||'').toLowerCase().includes(q)).slice(0,20);
+  // master list golfers who are not on the league roster (and not added already)
+  const onRoster=new Set((S.lw.golfers||[]).map(g=>String(g.gcn||'').replace(/\D/g,'')).filter(Boolean)), rosterN=new Set((S.lw.golfers||[]).map(g=>normN(g.name)));
+  const added=new Set((S.lw.signups||[]).map(x=>x.data&&x.data.newGolfer&&x.data.newGolfer.gcn).filter(Boolean));
+  const extra=(S.dir||[]).filter(d=>d.name&&String(d.name).toLowerCase().includes(q)&&!(d.gcn&&onRoster.has(d.gcn))&&!rosterN.has(normN(d.name))&&!(d.gcn&&added.has(d.gcn))).slice(0,10);
+  const extraHTML=extra.length?`<div class="muted" style="margin:12px 0 2px;font-weight:700">On the master list, not on the league roster yet</div>`+extra.map(d=>{
+      const miss=[!d.hasEmail&&'email',!d.gcn&&'Golf Canada #',parseIndex(d.index)==null&&'handicap'].filter(Boolean);
+      return `<div class="res"><span><span class="nm">${esc(d.name)}</span> <span class="muted">${esc(d.club||'')}${parseIndex(d.index)!=null?' · '+showIndex(parseIndex(d.index)):''}</span></span><span>${miss.length?`<span class="pill no">Missing ${miss.join(', ')}</span>`:`<button class="btn small ghost" onclick="lwAddNew('${esc(d.gcn)}',this)">+ Add to league &amp; sign up</button>`}</span></div>`; }).join(''):'';
+  return list.map(g=>{ const miss=sg.has(g.id)?[]:lwMissing(g);
+    const act=sg.has(g.id)?'<span class="pill">✓ Signed up</span>':miss.length?`<span class="pill no">Missing ${miss.join(', ')}</span>`:`<button class="btn small" onclick="lwSignUp('${g.id}',this)">Sign up</button>`;
+    return `<div class="res"><span><span class="nm">${esc(g.name)}</span> <span class="muted">${g.index==null?'':'· '+showIndex(g.index)}</span></span><span>${act}</span></div>`; }).join('')
+    +extraHTML||'<p class="muted" style="margin:6px 0 0">No one on the league roster or the master list matches.</p>'; }
+function drawLWResults(){ const el=$('lresults'); if(!el) return; const h=lwResultsHTML(); if(el.__h!==h||!el.firstChild){ el.__h=h; el.innerHTML=h; } }
+function filterLW(){ const q=S.lrq.trim().toLowerCase(); let n=0;
+  document.querySelectorAll('tr[data-lid]').forEach(tr=>{ const okV=S.lview==='all'||S.lkeep.has(tr.dataset.lid)||(S.lview==='paid')===!!tr.dataset.paid;
+    const show=okV&&(!q||tr.dataset.n.includes(q)); tr.style.display=show?'':'none'; if(show) n++; });
+  const none=$('lrqNone'); if(none) none.style.display=n||!document.querySelector('tr[data-lid]')?'none':''; }
+async function lwSave(gid,data){ S.busy++; try{ const r=await rpc('shop_signup_set',{d:S.lw.date,g:gid,pdata:data}); if(r.error){ alert('Could not save. Please check the internet and try again.'); return false; } return true; }
+  catch(e){ return false; } finally{ S.busy--; } }
+async function lwSignUp(gid,btn){ if(S.registering) return; const sg=lwSigned(); if(sg.has(gid)) return;
+  S.registering=true; document.querySelectorAll('#lresults button').forEach(b=>{ b.disabled=true; b.style.cursor='wait'; }); if(btn){ btn.textContent='Signing up…'; btn.style.opacity='.7'; }
+  try{ const data={skins:false,paid:false,by:'shop'};
+    if(!await lwSave(gid,data)) return renderLW();
+    S.lw.signups.push({gid,data,regAt:new Date().toISOString()}); S.llast=gid; S.lq=''; renderLW(); lwPop(gid);   // ask right away: paid? skins?
+  } finally{ S.registering=false; } }
+// A golfer on the master list but not on the league roster: sign him up; League Admin puts him on the roster
+async function lwAddNew(gcn,btn){ if(S.registering) return; const d=(S.dir||[]).find(x=>x.gcn===gcn); if(!d) return;
+  const gid='m'+gcn; if(lwSigned().has(gid)) return;
+  S.registering=true; document.querySelectorAll('#lresults button').forEach(b=>{ b.disabled=true; b.style.cursor='wait'; }); if(btn){ btn.textContent='Adding…'; btn.style.opacity='.7'; }
+  try{ const data={skins:false,paid:false,by:'shop',newGolfer:{name:d.name,gcn,index:parseIndex(d.index),club:d.club||''}};
+    if(!await lwSave(gid,data)) return renderLW();
+    S.lw.signups.push({gid,data,regAt:new Date().toISOString()}); S.llast=gid; S.lq=''; renderLW(); lwPop(gid);
+  } finally{ S.registering=false; } }
+function lwPop(gid){ const x=lwSigned().get(gid), g=lwG(gid); if(!x||!g) return; if(S.lview!=='all') S.lkeep.add(gid);
+  const lsk=S.lw.skins!==false;
+  payPopup({name:g.name,paid:!!x.data.paid,skins:lsk?x.data.skins!==false:undefined,onDone:async r=>{ const cur=lwSigned().get(gid); if(!cur) return;
+    cur.data={...cur.data,paid:r.paid,...(lsk?{skins:r.skins}:{})}; await lwSave(gid,cur.data); renderLW(); }}); }
+async function lwSet(gid,k,v){ const x=lwSigned().get(gid); if(!x) return; if(S.lview!=='all'&&k==='paid') S.lkeep.add(gid); x.data={...x.data,[k]:!!v}; await lwSave(gid,x.data); renderLW(); }
+async function lwRemove(gid){ const g=lwG(gid); if(!confirm(`Remove ${g?g.name:'this golfer'} from the league night of ${fmtDate(S.lw.date)}?`)) return; S.busy++;
+  try{ const r=await rpc('shop_signup_del',{d:S.lw.date,g:gid}); if(r.error) alert('Could not remove. Please check the internet.'); else S.lw.signups=S.lw.signups.filter(x=>x.gid!==gid); }catch(e){} finally{ S.busy--; }
+  renderLW(); }
+// TESTING: sign up golfers from the league roster at random (all paid, about 6 in 10 in skins), marked as test.
+// "Remove test golfers" takes off only those.
+async function lwAddTest(n){ const sg=lwSigned(); if(S.dir===null) await loadDir();
+  const pool=(S.lw.golfers||[]).filter(g=>!sg.has(g.id)&&!lwMissing(g).length).map(g=>[Math.random(),g]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,n);
+  if(!pool.length) return alert('Everyone on the league roster who can play is already signed up.');
+  if(!confirm(`Sign up ${pool.length} golfers from the league roster for ${fmtDate(S.lw.date)} as a test?\n\nUse "Remove test golfers" to take them off when you're done.`)) return;
+  S.busy++; let bad=0;
+  try{ for(let i=0;i<pool.length;i+=5){ $('title').textContent=`🧪 Signing up test golfers… ${i}/${pool.length}`;
+      const rs=await Promise.all(pool.slice(i,i+5).map(g=>rpc('shop_signup_set',{d:S.lw.date,g:g.id,pdata:{skins:Math.random()<0.6,paid:true,by:'shop',test:true}}).catch(()=>({error:1}))));
+      bad+=rs.filter(r=>r.error).length; } }
+  finally{ S.busy--; }
+  if(bad) alert(`${bad} golfers could not be signed up. Please check the internet.`);
+  await loadLW(); renderLW(); }
+async function lwRemoveTest(){ const ids=(S.lw.signups||[]).filter(x=>x.data&&x.data.test).map(x=>x.gid); if(!ids.length) return;
+  if(!confirm(`Take the ${ids.length} test golfers off the league night of ${fmtDate(S.lw.date)}?\n\nGolfers signed up for real stay.`)) return;
+  S.busy++;
+  try{ for(let i=0;i<ids.length;i+=5){ $('title').textContent=`🗑 Removing test golfers… ${i}/${ids.length}`;
+      await Promise.all(ids.slice(i,i+5).map(g=>rpc('shop_signup_del',{d:S.lw.date,g}).catch(()=>{}))); } }
+  finally{ S.busy--; }
+  await loadLW(); renderLW(); }
+// keep the league night page up to date (League Admin may check golfers in too)
+async function refreshLW(){ if(!S.lg) return; const a=document.activeElement; if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='lq'&&a.id!=='lrq') return;
+  const before=JSON.stringify(S.lw); let r; try{ r=await rpc('shop_league_week',{}); }catch(e){ return; } if(r.error||!r.data||!S.lg) return;
+  S.lw=r.data; if(JSON.stringify(S.lw)===before||document.getElementById('payPop')) return;
+  const fid=a&&(a.id==='lq'||a.id==='lrq')?a.id:null, pos=fid?a.selectionStart:null, y=window.scrollY; renderLW(); window.scrollTo(0,y);
+  if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
+
+/* ---------- one tournament ---------- */
+async function openT(id){ S.onList=false; S.lg=false; app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.view='all'; S.keep.clear(); S.adding=false; S.last=null;
+  if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
+async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
+  if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
+  const t=r.data; t.players=Object.fromEntries((t.players||[]).map(x=>[x.pid,{...x.data,regAt:x.regAt,id:x.pid}])); t.settings=t.settings||{}; S.t=t; return true; }
+async function loadDir(){ try{ const r=await rpc('shop_directory',{}); S.dir=r.error?[]:(r.data||[]); }catch(e){ S.dir=[]; } if(S.t) drawResults(); }
+function roster(){ const max=+S.t.settings.maxPlayers||0;
+  const l=Object.values(S.t.players).sort((a,b)=>String(a.regAt||'~').localeCompare(String(b.regAt||'~'))||a.id.localeCompare(b.id)); l.forEach((p,i)=>p.waiting=max>0&&i>=max); return l; }
+const partnersOn=()=>S.t.settings.partners!==false;   // the league admin can turn "plays with" requests off in Setup
+const skinsOn=()=>{ const s=S.t.settings; return (s.flightSkins&&s.flightSkins!=='off')||!!s.par3Skins; };
+function render(){
+  const t=S.t, s=t.settings, R=roster(), field=R.filter(p=>!p.waiting), wait=R.filter(p=>p.waiting), max=+s.maxPlayers||0, closed=s.regOpen===false;
+  header(); $('title').textContent='🏆 '+t.name+(t.year?' '+t.year:'');
+  const rounds=(t.rounds||[]).slice(0,s.rounds||1);
+  let h=`<p class="muted" style="margin-top:0">${rounds.map((r,i)=>`${rounds.length>1?'Round '+(i+1)+': ':''}${fmtDate(r.date)||'no date yet'}${r.course?' · '+esc(r.course):''}`).join('<br>')}<br>
+      <b>${{men:'Men only',women:'Women only'}[s.gender]||'Men & women'}</b>${max?` · limit ${max} players`:''}${skinsOn()?' · skins game':''}</p>
+    <div class="stats"><div class="stat">Registered<b>${field.length}${max?' / '+max:''}</b></div><div class="stat">Paid<b>${field.filter(p=>p.paid).length}</b></div>
+      <div class="stat">Not paid<b>${field.filter(p=>!p.paid).length}</b></div>${wait.length?`<div class="stat">Waiting list<b>${wait.length}</b></div>`:''}</div>`;
+  const nTest=R.filter(p=>p.test).length;
+  if(!closed) h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost small" onclick="addTest(45)">🧪 Add 45 test players</button>${nTest?`<button class="btn ghost small" onclick="removeTest()">🗑 Remove test players (${nTest})</button>`:''}</div>`;
+  if(closed) h+=`<div class="bad" style="margin-top:14px"><b>Registration is closed.</b> You can still mark golfers as paid. The league admin can reopen it.</div>`;
+  else if(max&&field.length>=max) h+=`<div class="warn" style="margin-top:14px"><b>The tournament is full.</b> New golfers go on the waiting list; when someone is removed, the first one waiting moves in.</div>`;
+  if(!closed){
+    h+=`<h2>Register a golfer</h2><div class="card"><input id="q" name="lookup-q" type="search" style="width:100%" placeholder="🔍  Search the master list…" value="${esc(S.q)}" oninput="S.q=this.value;drawResults()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
+      <div id="results" style="margin-top:8px"></div>
+      <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
+  h+=`<h2>Registered golfers (${field.length})</h2>`;
+  const nPaid=R.filter(p=>p.paid).length, tab=(k,l,n)=>`<button class="btn small ${S.view===k?'':'ghost'}" style="white-space:nowrap" onclick="S.view='${k}';S.keep.clear();render()">${l} (${n})</button>`;
+  if(R.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="rq" name="lookup-rq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true" style="width:260px;max-width:100%" placeholder="🔍 Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
+    ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',R.length-nPaid)}${tab('all','All golfers',R.length)}</div>
+    <div id="rqNone" class="card muted" style="display:none">No registered golfer matches.</div>`;
+  h+=field.length?table(field,false):'<div class="card muted">Nobody yet.</div>';
+  if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><p class="muted" style="margin-top:-6px">In order. The first one moves in when a registered golfer is removed.</p>`+table(wait,true);
+  app().innerHTML=h; drawResults(); filterReg();
+}
+// Search the registered golfers (and the waiting list) by name
+function filterReg(){ const q=S.rq.trim().toLowerCase(); let n=0;
+  document.querySelectorAll('tr[data-n]').forEach(tr=>{ const ok=(!q||tr.dataset.n.includes(q))&&(S.view==='all'||S.keep.has(tr.dataset.id)||(S.view==='paid')===!!tr.dataset.paid); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const e=$('rqNone'); if(e){ e.textContent=q?'No registered golfer matches.':S.view==='unpaid'?'Everyone has paid.':'Nobody has paid yet.'; e.style.display=(q||S.view!=='all')&&!n?'':'none'; } }
+function openOnlyMatch(){ const v=[...document.querySelectorAll('tr[data-n]')].filter(tr=>tr.style.display!=='none'); if(v.length===1) payPop(v[0].dataset.id); }
+function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
+  return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${[...all].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${divsOn()?'<th>Division</th>':''}${sk?'<th>Skins</th>':''}<th>Paid</th>${partnersOn()?'<th>Plays with</th>':''}<th></th></tr>
+    ${list.map((p,i)=>`<tr data-id="${p.id}"${p.paid?' data-paid="1"':''} data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${sk&&p.skins===false?' <span class="pill" style="background:#39d353;color:#08310f;font-weight:800">No skins</span>':''}${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
+      ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>${divsOn()?`<td style="white-space:nowrap">${divNames(p)}</td>`:''}
+      ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}
+      <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
+      ${partnersOn()?`<td><input list="pnames" style="width:170px;padding:6px" placeholder="—" value="${esc((S.t.players[p.partner]||{}).name||'')}" onchange="setPartner('${p.id}',this.value)"></td>`:''}
+      <td><button class="btn small danger" onclick="unregister('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`; }
+// Only rebuild the results when they actually change, so the button under the mouse keeps its hand cursor
+function drawResults(){ const el=$('results'); if(!el) return; const h=resultsHTML(); if(el.__h!==h||!el.firstChild){ el.__h=h; el.innerHTML=h; } }
+function resultsHTML(){ const q=S.q.trim().toLowerCase();
+  if(S.dir===null) return '<p class="muted">Loading the master list…</p>';
+  if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters.</p>';
+  const g=S.t.settings.gender||'mixed', reg=new Set(Object.values(S.t.players).map(p=>p.gcn));
+  const list=S.dir.filter(p=>p.name&&p.name.toLowerCase().includes(q)).slice(0,20);
+  let h=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean), sex=gender(p.gender);
+    const wrong=(g==='men'&&sex==='F')||(g==='women'&&sex==='M');
+    let act;
+    if(p.gcn&&reg.has(p.gcn)) act='<span class="pill">✓ Registered</span>';
+    else if(miss.length) act=`<span class="pill no">Missing ${miss.join(', ')}</span>`;
+    else if(wrong) act=`<span class="pill no">${g==='men'?'Men only':'Women only'}</span>`;
+    else if(!sex&&g==='mixed') act=`<span class="muted" style="font-size:.85rem">Register as:</span> <button class="btn small" onclick="regDir('${esc(p.gcn)}','M',this)">Man</button> <button class="btn small" onclick="regDir('${esc(p.gcn)}','F',this)">Woman</button>`;
+    else act=`<button class="btn small" onclick="regDir('${esc(p.gcn)}','${sex||(g==='women'?'F':'M')}',this)">Register</button>`;
+    return `<div class="res"><span><span class="nm">${esc(p.name)}</span> <span class="muted">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}${sex?' · '+sex:''}</span></span><span>${act}</span></div>`; }).join('')
+    ||'<p class="muted" style="margin:6px 0 0">No one on the master list matches. Check the spelling, or use <b>+ Golfer not on the master list</b>.</p>';
+  if(list.some(p=>!p.hasEmail||!p.gcn||p.index==null||p.index==='')) h+='<p class="muted" style="margin:8px 0 0">To play, a golfer needs an email, a Golf Canada # and a handicap on the master list.</p>';  return h; }
+function addForm(){ const g=S.t.settings.gender||'mixed';
+  return `<div class="warn" style="margin:0"><b>⚠ This golfer is not on the master list.</b> Fill in everything below. The league admin will be told to add him/her to the master list.</div><br>
+    <div class="row"><div><label>First name</label><input id="nf" style="width:200px"></div><div><label>Last name</label><input id="nl" style="width:200px"></div>
+      <div><label>Email</label><input id="ne" type="email" style="width:260px"></div></div><br>
+    <div class="row"><div><label>Golf Canada #</label><input id="ng" inputmode="numeric" style="width:200px"></div><div><label>Handicap index</label><input id="ni" style="width:140px" placeholder="e.g. 12.4"></div>
+      ${g==='mixed'?`<div><label>Man or woman</label><select id="nx" style="width:160px"><option value="">—</option><option value="M">Man</option><option value="F">Woman</option></select></div>`:''}</div><br>
+    <div class="row"><button id="nfSave" class="btn big" onclick="regNew()">Register</button><button class="btn big ghost" onclick="S.adding=false;render()">Cancel</button></div>`; }
+
+/* ---------- saving ---------- */
+async function save(p){ const {id,regAt,waiting,...data}=p; S.busy++;
+  try{ const r=await rpc('shop_reg_set',{tid:S.t.id,p:id,pdata:data}); if(r.error){ alert(/closed/i.test(r.error.message)?'Registration for this tournament is closed.':'Could not save. Please check the internet and try again.'); await refresh(true); return false; } return true; }
+  catch(e){ return false; } finally{ S.busy--; } }
+async function register(p,btn){
+  if(S.registering) return;   // a second click while the first one is saving does nothing
+  if(Object.values(S.t.players).some(x=>x.gcn&&x.gcn===p.gcn)) return alert(p.name+' is already registered.');
+  S.registering=true;
+  // Show right away that the click worked (saving takes a moment)
+  document.querySelectorAll('#results button, #nfSave').forEach(b=>{ b.disabled=true; b.style.cursor='wait'; });
+  if(btn){ btn.textContent='Registering…'; btn.style.opacity='.7'; }
+  try{
+    p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.skins=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
+    if(!await save(p)){ delete S.t.players[p.id]; return render(); }
+    S.last=p.id; S.q=''; S.adding=false; render();   // show the list now; the 15-second refresh catches up in the background
+    const me=roster().find(x=>x.id===p.id); if(me&&me.waiting){ alert(`The tournament is full: ${p.name} is on the waiting list (#${roster().filter(x=>x.waiting).indexOf(me)+1}).`); const q=$('q'); if(q) q.focus(); return; }
+    payPop(p.id);   // ask right away: did the golfer pay?
+  } finally { S.registering=false; } }
+function regDir(gcn,sex,btn){ const d=S.dir.find(x=>x.gcn===gcn); if(!d) return; const idx=parseIndex(d.index); if(idx==null) return alert(d.name+' has no handicap on the master list.');
+  register({name:d.name,gcn,index:idx,club:d.club||'',gender:sex},btn); }
+function regNew(){ const v=id=>($(id)?$(id).value.trim():''); const g=S.t.settings.gender||'mixed';
+  const first=v('nf'), last=v('nl'), email=v('ne'), gcn=v('ng').replace(/\D/g,''), idx=parseIndex(v('ni')), sex=g==='mixed'?v('nx'):(g==='women'?'F':'M');
+  const miss=[!first&&'first name',!last&&'last name',!/^\S+@\S+\.\S+$/.test(email)&&'email',!gcn&&'Golf Canada #',idx==null&&'handicap index',!sex&&'man or woman'].filter(Boolean);
+  if(miss.length) return alert('Please fill in: '+miss.join(', ')+'.');
+  const onList=(S.dir||[]).find(x=>x.gcn===gcn); if(onList) return alert(`Golf Canada # ${gcn} is already on the master list (${onList.name}). Search for the name above instead.`);
+  register({name:first+' '+last,gcn,index:idx,club:'',gender:sex,email,notOnMaster:true},$('nfSave')); }
+// Popup for one golfer: Paid / Not paid, and (when the tournament has them) Skins In / Out and the division(s).
+// o = {name, paid, skins (undefined = no skins game), divs (undefined = no divisions), onDone({paid,skins,divs})}
+// With no skins and no divisions, one tap on Paid / Not paid saves.
+const POP_DIVS=[['champ','Championship'],['senior','Senior'],['super','Super Senior']];
+function payPopup(o){
+  const old=document.getElementById('payPop'); if(old) old.remove();
+  const withSk=o.skins!==undefined, withDv=Array.isArray(o.divs), quick=!withSk&&!withDv;
+  let P=!!o.paid, K=o.skins!==false, D=withDv?[...o.divs]:null, msg='';
+  const d=document.createElement('div'); d.id='payPop';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  const seg=(k,a,b,on)=>`<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn big ${on?'':'ghost'}" style="flex:1" data-k="${k}" data-v="1">${a}</button><button class="btn big ${on?'ghost':''}" style="flex:1" data-k="${k}" data-v="0">${b}</button></div>`;
+  const lbl=t=>`<div style="font-weight:700;margin-bottom:6px;text-align:left">${t}</div>`;
+  const draw=()=>{ d.innerHTML=`<div style="background:#fff;color:#1b1b1b;border-radius:16px;padding:24px;max-width:460px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center;max-height:95vh;overflow:auto">
+    <div class="ppName" style="font-size:1.4rem;font-weight:800;margin-bottom:14px"></div>
+    ${quick?`<div style="margin-bottom:18px;font-weight:700;color:${P?'#1f6b3a':'#b42318'}">${P?'✓ Paid':'Not paid yet'}</div>${seg('p','✓ Paid','Not paid',P)}`
+    :`${lbl('Paid?')}${seg('p','✓ Paid','Not paid',P)}
+      ${withSk?lbl('Skins game?')+seg('s','In the skins','Out (no skins)',K):''}
+      ${withDv?lbl('Division (pick 1 or 2)')+`<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px">${POP_DIVS.map(([k,l])=>`<button class="btn ${D.includes(k)?'':'ghost'}" style="width:100%;white-space:nowrap" data-k="d" data-v="${k}">${D.includes(k)?'✓ ':''}${l}</button>`).join('')}</div>
+        <div style="min-height:20px;margin-bottom:10px;color:#b42318;font-weight:700;font-size:.9rem">${msg}</div>`:''}
+      <button class="btn big" style="width:100%" data-k="done">Done</button>`}
+    <button class="btn ghost" style="margin-top:8px;width:100%" data-k="x">Cancel</button></div>`;
+    d.querySelector('.ppName').textContent=o.name; };
+  draw();
+  const close=()=>{ d.remove(); document.removeEventListener('keydown',esc_); }, esc_=e=>{ if(e.key==='Escape') close(); };
+  d.addEventListener('click',e=>{ const b=e.target.closest?e.target.closest('button'):null, k=b&&b.dataset.k, v=b&&b.dataset.v;
+    if(e.target===d||k==='x'){ close(); return; } if(!k) return;
+    if(quick){ if(k==='p'){ close(); o.onDone({paid:v==='1'}); } return; }
+    msg='';
+    if(k==='p'){ P=v==='1'; draw(); return; } if(k==='s'){ K=v==='1'; draw(); return; }
+    if(k==='d'){ if(D.includes(v)){ if(D.length>1) D=D.filter(x=>x!==v); else msg='Pick at least 1 division.'; } else if(D.length<2) D.push(v); else msg='2 divisions at most: untick one first.'; draw(); return; }
+    if(k==='done'){ close(); o.onDone({paid:P,skins:withSk?K:undefined,divs:D}); } });
+  document.addEventListener('keydown',esc_);
+  document.body.appendChild(d);
+}
+const divsOn=()=>S.t.settings.divisions==='champ';
+const divsOf=p=>{ const d=(Array.isArray(p.div)?p.div:[]).filter(k=>POP_DIVS.some(x=>x[0]===k)); return d.length?POP_DIVS.map(x=>x[0]).filter(k=>d.includes(k)):['champ']; };
+const divNames=p=>divsOf(p).map(k=>POP_DIVS.find(x=>x[0]===k)[1]).join(' + ');
+function payPop(id){ const p=S.t.players[id]; if(!p) return; if(S.view!=='all') S.keep.add(id);   // stays in view until another tab is pressed
+  payPopup({name:p.name,paid:!!p.paid,skins:skinsOn()?p.skins!==false:undefined,divs:divsOn()?divsOf(p):undefined,onDone:async r=>{
+    const p=S.t.players[id]; if(!p) return alert('This golfer was removed from the tournament.');   // the list may have reloaded while the popup was open
+    if(r.paid) p.paid=true; else delete p.paid;
+    if(r.skins!==undefined){ if(r.skins) delete p.skins; else p.skins=false; }
+    if(r.divs) p.div=r.divs;
+    await save(p); render(); }}); }
+async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(S.view!=='all'&&k==='paid') S.keep.add(id); if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
+async function setPartner(id,name){ const p=S.t.players[id]; if(!p) return; name=name.trim();
+  let other=null; if(name){ const o=Object.values(S.t.players).find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()); if(!o){ alert(name+' is not registered yet. Register him/her first, then pick the name here.'); return render(); } other=o.id; }
+  const old=S.t.players[p.partner]; if(old&&old.partner===id){ delete old.partner; await save(old); }
+  if(other) p.partner=other; else delete p.partner; await save(p); render(); }
+async function unregister(id){ const p=S.t.players[id]; if(!p) return;
+  if(!confirm(`Remove ${p.name} from ${S.t.name}?`)) return; S.busy++;
+  try{ const r=await rpc('shop_reg_del',{tid:S.t.id,p:id}); if(r.error) alert('Could not remove. Please check the internet.'); }catch(e){} finally{ S.busy--; }
+  for(const o of Object.values(S.t.players)) if(o.partner===id){ delete o.partner; await save(o); }
+  await refresh(true); }
+// Pretend golfers for showing people how it works. They are marked test:true and the "Remove test players" button deletes only them.
+const TEST_FIRST=['Bob','Gary','Mike','Dave','Steve','Paul','Rick','Tom','Jim','Ken','Doug','Brian','Rob','Terry','Larry','Ron','Dan','Pete','Wayne','Al','Ray','Bill','Joe','Frank','Gord'];
+const TEST_FIRST_F=['Linda','Susan','Karen','Donna','Carol','Diane','Brenda','Janet','Lori','Cathy'];
+const TEST_LAST=['Smith','Brown','Tremblay','Martin','Roy','Wilson','MacDonald','Gagnon','Johnson','Taylor','Campbell','Anderson','Leblanc','Clark','White','Young','Scott','Murray','Fraser','Reid','Stewart','Cormier','Boudreau','Walsh','Kelly'];
+const TEST_WEEK='2026-05-20';   // men's league night whose golfers are used as test players
+async function addTest(n){
+  const g=S.t.settings.gender||'mixed', taken=new Set(Object.keys(S.t.players));
+  if(!confirm(`Add ${n} test golfers to ${S.t.name}?\n\nThey are the golfers from the May 20 men's league night, with their real Golf Canada #, so the ones with the app see the tournament and get its alerts. Use "Remove test players" to delete them when you're done.`)) return;
+  const pick=a=>a[Math.floor(Math.random()*a.length)], list=[]; let k=1;
+  // Real names: the golfers who played the May 20 men's league night (handicap index, club and M/F from the master list
+  // when the name is on it). If that week can't be read, real names from the master list. Shuffled.
+  // They get their real Golf Canada # from the master list, so the golfer app and alerts work for them too.
+  if(S.dir===null) await loadDir();
+  const sexOf=d=>/^(f|w|l)/i.test(String(d.gender||''))?'F':'M', have=new Set(Object.values(S.t.players).map(p=>p.name)), haveG=new Set(Object.values(S.t.players).map(p=>String(p.gcn||'')));
+  const byName=new Map((S.dir||[]).map(d=>[String(d.name||'').toLowerCase(),d]));
+  let pool=[]; try{ const r=await rpc('shop_week_names',{d:TEST_WEEK}); pool=(r.data||[]).map(w=>{ const d=byName.get(String(w.name).toLowerCase());
+      return {name:w.name,gcn:d&&d.gcn||'',index:d&&parseIndex(d.index)!=null?d.index:String(w.ch??18),club:d&&d.club||'',gender:d?d.gender:'M'}; }); }catch(e){}
+  if(!pool.length) pool=S.dir||[];
+  const real=pool.filter(d=>d.name&&parseIndex(d.index)!=null&&!have.has(d.name)&&!(d.gcn&&haveG.has(String(d.gcn).replace(/\D/g,'')))&&(g==='mixed'||sexOf(d)===(g==='women'?'F':'M')))
+    .map(d=>[Math.random(),d]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  while(list.length<n){ const id='test'+k++; if(taken.has(id)) continue;
+    const d=real.shift(), sex=d?sexOf(d):g==='men'?'M':g==='women'?'F':(Math.random()<0.2?'F':'M');
+    const p={id,name:d?d.name:pick(sex==='F'?TEST_FIRST_F:TEST_FIRST)+' '+pick(TEST_LAST),gcn:d&&d.gcn?String(d.gcn).replace(/\D/g,''):String(9990000+k),index:d?parseIndex(d.index):Math.round(Math.random()*300)/10,club:d&&d.club||'',gender:sex,
+      by:'shop',test:true,paid:true,skins:skinsOn()?Math.random()<0.6:false};
+    if(divsOn()){ const r=Math.random(); p.div=r<0.6?['champ']:r<0.8?['senior']:r<0.9?['champ','senior']:['super']; }
+    list.push(p); }
+  { const k=Math.min(list.length,2+Math.floor(Math.random()*2)); [...list].sort(()=>Math.random()-0.5).slice(0,k).forEach(p=>{ p.paid=false; }); }   // only 2 or 3 have not paid
+  S.busy++; let bad=0;
+  try{ for(let i=0;i<list.length;i+=5){ $('title').textContent=`🧪 Adding test players… ${i}/${list.length}`;
+      const rs=await Promise.all(list.slice(i,i+5).map(p=>{ const {id,waiting,regAt,...data}=p; return sb.rpc('shop_reg_set',{s:S.slug,code:S.code,tid:S.t.id,p:id,pdata:data}); }));
+      bad+=rs.filter(r=>r.error).length; } }
+  finally{ S.busy--; }
+  if(bad) alert(`${bad} test players could not be added. Please check the internet.`);
+  await refresh(true); }
+async function removeTest(){ const ids=Object.values(S.t.players).filter(p=>p.test).map(p=>p.id); if(!ids.length) return;
+  if(!confirm(`Remove all ${ids.length} test players from ${S.t.name}?\n\nReal golfers stay.`)) return;
+  S.busy++;
+  try{ for(let i=0;i<ids.length;i+=5){ $('title').textContent=`🗑 Removing test players… ${i}/${ids.length}`;
+      await Promise.all(ids.slice(i,i+5).map(id=>sb.rpc('shop_reg_del',{s:S.slug,code:S.code,tid:S.t.id,p:id}))); } }
+  finally{ S.busy--; }
+  for(const o of Object.values(S.t.players)) if(o.partner&&ids.includes(o.partner)&&!o.test){ delete o.partner; await save(o); }
+  await refresh(true); }
+async function refresh(force){ if(!S.t) return; const id=S.t.id;
+  const a=document.activeElement; if(!force&&a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='q'&&a.id!=='rq') return;   // don't disturb typing
+  const fid=a&&(a.id==='q'||a.id==='rq')?a.id:null, pos=fid?a.selectionStart:null, y=window.scrollY;
+  const sig=()=>JSON.stringify([S.t.settings,S.t.players,S.t.flights],(k,v)=>k==='waiting'?undefined:v), before=sig();
+  if(!await loadT(id)) return;
+  if(!force&&sig()===before) return;   // nothing changed: leave the page alone (no flicker under the mouse)
+  if(document.getElementById('payPop')) return;   // never redraw behind an open popup
+  render(); window.scrollTo(0,y);
+  if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
+setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.code) showList(true); },15000);
+// coming back to the window: catch up right away (new tournaments, new registrations)
+window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.code) showList(true); });
+
+
+boot();
+</script>
+</body>
+</html>

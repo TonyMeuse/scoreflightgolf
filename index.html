@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Score Flight</title>
+<meta name="theme-color" content="#1f6b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Score Flight">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>window.APP_VERSION='20261216105606';</script>
+<script src="update-check.js"></script>
+<script src="config.js"></script>
+<script src="install-steps.js"></script>
+<style>
+  :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
+        --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{font-size:18px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;line-height:1.35}
+  header{background:var(--green);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:1.25rem;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:.95rem;font-weight:600}
+  main{padding:16px 16px calc(100px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+  .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  .tabs button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:.85rem;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+  .tabs button span{font-size:1.5rem}
+  .tabs button.on{color:var(--green)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  /* tournament tee times */
+  .tt{display:flex;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .tt .tm{background:var(--green-light);color:var(--green-dark);width:88px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;text-align:center;line-height:1.1}
+  .tt .tm b{font-size:1.35rem;font-weight:800} .tt .tm small{font-size:.8rem;font-weight:700;opacity:.8}
+  .tt .nm{flex:1;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:1.08rem}
+  .tt.mine{border:2px solid var(--gold);background:var(--gold-light)} .tt.mine .tm{background:var(--gold);color:#fff}
+  .tt .you{font-weight:800}
+  /* overall winners: place, name and score each in their own column, so the names line up */
+  .ovr{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .ovr .pl{background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:4px 0;text-align:center;font-weight:700;font-size:.9rem}
+  .ovr .nm{min-width:0;overflow-wrap:anywhere} .ovr .sc{text-align:right}
+  .swrap{position:relative;margin-bottom:12px} .swrap .treg{margin-bottom:0;position:relative;z-index:1;transition:transform .2s ease}
+  .swrap.open .treg{transform:translateX(-120px)}
+  .swact{position:absolute;right:0;top:0;bottom:0;width:112px;padding:0 6px;border:0;border-radius:16px;background:#5b665e;color:#fff;font:inherit;font-weight:700;font-size:.9rem;line-height:1.3;text-align:center;cursor:pointer}
+  .treg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;font:inherit;color:var(--ink);cursor:pointer}
+  .treg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .treg .dl{display:flex;flex-direction:column;gap:2px} .treg .ln.when{font-weight:700;color:var(--ink);white-space:normal;overflow:visible} .treg .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .treg .tx b{font-size:1.15rem} .treg .go{font-size:2rem;color:var(--green);line-height:1}
+  .mytee{border:2px solid var(--gold);background:var(--gold-light);text-align:center} .mytee .big{font-size:2.2rem;font-weight:800;color:var(--green-dark);margin:2px 0}
+  .card.wide{margin-left:-12px;margin-right:-12px;padding:14px 10px}   /* reaches nearly to the screen edges */
+  .card.wide th{white-space:nowrap}
+  .card.wide.money4 th,.card.wide.money4 td{padding-left:3px;padding-right:3px;font-size:.92rem} .card.wide.money4 th{font-size:.68rem;letter-spacing:0} .card.wide.money4 td.num{white-space:nowrap}   /* the 'Who won money' table fits a narrow phone */
+  h2{font-size:1.25rem;margin:18px 0 10px}
+  h3{font-size:1.05rem;margin:0 0 8px}
+  .btn{display:block;width:100%;font-size:1.15rem;font-weight:700;padding:16px;border-radius:14px;border:2px solid var(--green);background:var(--green);color:#fff;font-family:inherit}
+  .btn.ghost{background:#fff;color:var(--green)}
+  input,select{width:100%;font-size:1.2rem;padding:14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-family:inherit;-webkit-appearance:none}
+  input:focus,select:focus{outline:none;border-color:var(--green)}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:.98rem}
+  th{font-size:.75rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  /* Column titles stay pinned just under the green bar while you scroll through that table */
+  th{position:sticky;top:var(--hdr,60px);background:var(--card);z-index:3;box-shadow:0 -8px 0 var(--card),0 1px 0 var(--line)}
+  details th{background:#fff}
+  .num{text-align:right}
+  tr.me td{background:var(--gold-light);font-weight:700}
+  .money{font-weight:700;color:var(--green-dark)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:.8rem;background:var(--green-light);color:var(--green-dark)}
+  .big{font-size:2rem;font-weight:800;line-height:1.1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .tile{background:var(--bg);border-radius:12px;padding:12px;text-align:center}
+  .tile .muted{font-size:.8rem}
+  .tile b{display:block;font-size:1.5rem}
+  .hero{background:var(--green);color:#fff;border:0}
+  .hero .muted{color:#cfe6d6}
+  details{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:12px}
+  summary{padding:16px;font-weight:800;font-size:1.1rem;list-style:none;display:flex;justify-content:space-between}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:'▾';color:var(--muted)}
+  details[open] summary::after{content:'▴'}
+  details .inner{padding:0 16px 16px}
+  .namelist button{display:block;width:100%;text-align:left;font-size:1.15rem;padding:15px;margin-bottom:8px;border:2px solid var(--line);border-radius:14px;background:#fff;font-family:inherit;color:var(--ink)}
+  .bar{height:10px;border-radius:5px;background:var(--green-light);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--green)}
+  .ishort{display:flex;align-items:center;gap:10px;line-height:1.2}
+  .ishort>:first-child{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+  .ishort>:first-child svg,.ishort>:first-child img{width:28px!important;height:28px!important}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
+  .err{background:#fbe9e7;color:var(--red);border-radius:12px;padding:12px;margin-bottom:12px;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1 id="title">⛳ Score Flight</h1><span id="hdrBtn"></span></header>
+<main id="app"><div class="card center muted">Loading…</div></main>
+<nav class="tabs" id="tabs" style="display:none"></nav>
+
+<script>
+const cfg=window.LEAGUE_CONFIG||{};
+let sb=null, data=null, tab='results', tabChosen=false, weekSel=null, tSel=null;
+// Each league has its own link: index.html?l=<league code>. Every golfer signs in with his own account.
+let slug=new URLSearchParams(location.search).get('l')||get('ml.slug'), me=null, myGcn=null;
+let pendingJump=null, openTourn=new URLSearchParams(location.search).get('t'), openWhat=new URLSearchParams(location.search).get('v');   // opened from a tournament alert: show that tournament (tee times or results)
+function useLeague(s){ slug=s; put('ml.slug',s);
+  if(new URLSearchParams(location.search).get('l')!==s) history.replaceState(null,'','?l='+encodeURIComponent(s)+location.hash); }
+const appUrl=()=>location.origin+location.pathname+(slug?'?l='+encodeURIComponent(slug):'');
+function get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
+function put(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){} }
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=x=>'$'+(Math.round((x||0)*100)/100).toFixed(2);
+const moneyS=x=>{const v=Math.round((x||0)*100)/100; return '$'+(Number.isInteger(v)?v:v.toFixed(2));};   // $36 instead of $36.00
+const fmtDate=(s,long)=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,long?{weekday:'long',month:'long',day:'numeric'}:{month:'short',day:'numeric'});};
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const num1=n=>n==null||n===''?'—':Number.isInteger(+n)?String(+n):(+n).toFixed(1);
+const hcp=n=>n==null?'—':n<0?'+'+num1(-n):num1(n);
+const one=x=>x==null?'—':(Math.round(x*10)/10).toFixed(1);
+const myName=()=>data&&data.me?data.me.name:'';
+
+/* ---------- "Get the app" screen (add to Home Screen) ---------- */
+var UA=navigator.userAgent;
+var onIOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var onAndroid=/Android/i.test(UA);
+var installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+var installEvt=null;   // Android/Chrome: lets us show a real "Install App" button
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; if($('installBox')) drawInstallBox(); });
+window.addEventListener('appinstalled',()=>{ installEvt=null; if($('installBox')) installDone(); });
+var skippedInstall=false;   // only for this visit: the steps show again next time until installed
+var canInstall=()=>(onIOS||onAndroid) && !installed();
+var getAppBtn=()=>canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green)">📲 Get App</button>`:'';
+function wantInstallScreen(){ return canInstall() && !skippedInstall; }
+var instName='your league';
+async function showInstall(){
+  $('tabs').style.display='none'; $('hdrBtn').innerHTML='';
+  if(slug){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(info){ instName=info.name; 
+ } }
+  drawInstallBox();
+}
+// All the taps listed at the TOP of the screen: on iPhone the Share menu opens halfway,
+// so this list stays visible behind it. Big pictures of each step are further down.
+function drawInstallBox(){
+  const later=`<button class="btn ghost" style="margin-top:14px" onclick="skipInstall()">Not now – just look in the browser</button>`;
+  if(installEvt){   // Android Chrome: one tap
+    $('app').innerHTML=`<div class="center" style="margin-top:6px">${INSTALL.appIcon(72).replace('display:block','display:inline-block')}<h2 style="margin:10px 0 4px">Get the ${esc(instName)} app</h2></div>
+      <div id="installBox" class="card center"><p style="font-size:1.15rem;margin-top:0">Tap the button to put the app on your phone.</p>
+      <button class="btn" style="font-size:1.35rem;padding:22px" onclick="doInstall()">📲 Install App</button></div>`+later;
+    return;
+  }
+  const S=INSTALL.steps(INSTALL.phoneKind());
+  document.querySelector('header').style.display='none';   // more room for the list above the Share menu
+  $('app').innerHTML=`<div id="installBox" class="card" style="margin-top:calc(env(safe-area-inset-top) + 4px);padding:12px 14px;border:2px solid var(--green)">
+      <h2 style="margin:0 0 6px;font-size:1.2rem">Get the app: ${S.length} taps</h2>
+      ${S.map((st,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:1.08rem;padding:5px 0;${i?'border-top:1px solid var(--line)':''}">
+        <b style="flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1rem">${i+1}</b>
+        <span class="ishort">${st.short}</span></div>`).join('')}
+    </div>
+    <p class="muted center" style="margin:4px 0 14px">💡 This list stays at the top of the screen while the Share menu is open.</p>
+    <h2 style="margin-bottom:8px">Pictures of each step</h2>
+    ${S.map((st,i)=>`<div class="card"><h3 style="font-size:1.15rem">${i+1}. ${st.title}</h3><p style="margin:0 0 12px;font-size:1.05rem">${st.text}</p>${st.pic}${st.extra||''}</div>`).join('')}
+    <button class="btn" onclick="installDone()">Done ✓</button>`+later;
+  scrollTo(0,0);
+}
+function installDone(){
+  document.querySelector('header').style.display='';
+  $('app').innerHTML=`<div class="card center" style="margin-top:20px"><div style="display:flex;justify-content:center">${INSTALL.appIcon(96)}</div>
+    <h2>All set!</h2><p style="font-size:1.2rem">Go to your Home Screen and tap the <b>Score Flight</b> icon.</p>
+    <p class="muted">Don't see it? <a href="#" onclick="drawInstallBox();return false">Go through the steps again</a></p></div>
+    <button class="btn ghost" onclick="skipInstall()">Keep using it in the browser</button>`;
+}
+async function doInstall(){ if(!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt=null; drawInstallBox(); }
+function skipInstall(){ skippedInstall=true; document.querySelector('header').style.display=''; startLeague(); }
+async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen()) return showInstall();
+  const {data:{session}}=await sb.auth.getSession(); if(session) refresh(); else showSignIn(); }
+
+/* ---------- start ---------- */
+(function boot(){
+  if(!window.supabase||!cfg.supabaseUrl){ $('app').innerHTML='<div class="card center">Can\'t connect right now. Please check your internet and try again.</div>'; return; }
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{storageKey:'ml-golfer-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange(ev=>{ if(ev==='PASSWORD_RECOVERY') setTimeout(()=>{ if(!pwShown) showNewPassword(); },0); });
+  // Opened from the "Reset your password" email: go straight to choosing a new password (no install screen, no results)
+  const link=location.hash+location.search;
+  if(/error_code=|error=access_denied/.test(link)){ history.replaceState(null,'',location.pathname); skippedInstall=true;
+    return setTimeout(()=>showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'),0); }
+  if(/type=recovery/.test(link)){ skippedInstall=true; $('app').innerHTML='<div class="card center muted">One moment…</div>';
+    setTimeout(async()=>{ if(pwShown) return; const {data:{session}}=await sb.auth.getSession();
+      if(session) showNewPassword(); else showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'); },2500);
+    return; }
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});   // always pick up the newest alert helper
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const q=new URL(u,location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } } refresh(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)){ refresh(); watchOpenNote(); } });
+  watchOpenNote();
+  if(!slug) return startHome();
+  useLeague(slug);
+  startLeague();
+})();
+
+// No league link: sign in first, then the app finds the golfer's league from his login
+async function startHome(){ if(wantInstallScreen()) return showInstall();
+  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else showSignIn(); }
+async function goHome(){
+  const {data:sl,error}=await sb.rpc('golfer_home',{gc:get('ml.gcn')||''});
+  if(!error&&sl){ useLeague(sl); return refresh(); }
+  const m=error?error.message:'';
+  if(/not signed in/i.test(m)) return showSignIn();
+  if(/need-gcn|no-match|taken/.test(m)) return askGcn(m);
+  $('app').innerHTML='<div class="card center">Can\'t connect. Please check your internet.<br><br><button class="btn" onclick="goHome()">Try Again</button></div>';
+}
+async function askGcn(m){
+  const {data:{user}}=await sb.auth.getUser(); $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:24px"><h2 style="margin-top:0">One more step</h2>
+    ${/taken/.test(m)?'<div class="err">Another account already uses this Golf Canada #. If that is you, sign in with that email.</div>':
+      /no-match/.test(m)?`<div class="err">We couldn't find <b>${esc(user&&user.email||'')}</b> together with that Golf Canada # on the course's master list. Check the number, or ask the pro shop to update your email.</div>`:''}
+    <p class="muted" style="margin-top:0">Type your Golf Canada # so we can find you on the course's list.</p>
+    <label>Your Golf Canada #</label><input id="gcn2" inputmode="numeric" autocomplete="off"><br><br>
+    <button class="btn" onclick="put('ml.gcn',$('gcn2').value.replace(/\\D/g,''));goHome()">Continue</button></div>
+    <button class="btn ghost" onclick="signOut()">Sign out</button>`;
+}
+async function showLeagues(msg){
+  $('tabs').style.display='none'; $('hdrBtn').innerHTML=''; $('title').textContent="⛳ Score Flight";
+  const {data:ls,error}=await sb.rpc('list_leagues');
+  if(error){ $('app').innerHTML='<div class="card center">Can\'t connect. Please check your internet.<br><br><button class="btn" onclick="showLeagues()">Try Again</button></div>'; return; }
+  $('app').innerHTML=`<h2>Which league?</h2>${msg?`<div class="err">${esc(msg)}</div>`:''}<div class="namelist">${ls.map(l=>`<button onclick="pickLeague('${esc(l.slug)}')">⛳ ${esc(l.name)}</button>`).join('')||'<p class="muted">No leagues yet.</p>'}</div>`;
+}
+function pickLeague(s){ data=null; useLeague(s); startLeague(); }
+
+// A tapped alert leaves a note saying which tournament (and tee times or results) to open
+async function takeOpenNote(){ try{ if(!('caches' in window)) return false; const c=await caches.open('ml-open'), r=await c.match('/__open'); if(!r) return false;
+  await c.delete('/__open'); const q=new URL(await r.text(),location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); return true; } }catch(e){} return false; }
+// On iPhone the app comes to the front BEFORE the tapped alert has written its note, so keep looking for a few seconds
+function watchOpenNote(){ [400,1000,2000,3500,6000].forEach(ms=>setTimeout(async()=>{ if(await takeOpenNote()) refresh(); },ms)); }
+async function refresh(){ if(!slug) return goHome();
+  await takeOpenNote();
+  const {data:d,error}=await sb.rpc('golfer_data',{s:slug});
+  if(error){
+    if(/not signed in/i.test(error.message)) return showSignIn();
+    if(/no account/i.test(error.message)) return claimAccount();
+    if(!data){ $('app').innerHTML='<div class="card center">Can\'t load results. Please check your internet.<br><br><button class="btn" onclick="refresh()">Try Again</button></div>'; }
+    return;
+  }
+  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; d.myRegs=d.myRegs||[];
+  // open on Tournaments when the golfer is registered in one that hasn't finished
+  // Something was just posted for one of my tournaments (in the last 30 minutes) and I haven't seen it yet: open it.
+  // This works even when the tapped alert doesn't tell the app where to go (iPhone).
+  if(!openTourn){ const mine=new Set((d.myRegs||[]).map(r=>r.id)), seen=(()=>{ try{ return JSON.parse(get('ml.seenPub')||'{}'); }catch(e){ return {}; } })();
+    const fresh=(d.tournaments||[]).filter(t=>mine.has(t.id)&&t.pubAt&&seen[t.id]!==t.pubAt&&Date.now()-Date.parse(t.pubAt)<30*60000).sort((a,b)=>b.pubAt.localeCompare(a.pubAt))[0];
+    (d.tournaments||[]).forEach(t=>{ if(t.pubAt) seen[t.id]=t.pubAt; }); put('ml.seenPub',JSON.stringify(seen));
+    if(fresh){ openTourn=fresh.id; openWhat=fresh.pubWhat||'res'; } }
+  else { try{ const seen=JSON.parse(get('ml.seenPub')||'{}'); (d.tournaments||[]).forEach(t=>{ if(t.pubAt) seen[t.id]=t.pubAt; }); put('ml.seenPub',JSON.stringify(seen)); }catch(e){} }
+  if(openTourn){ tab='tourn'; tOpen=openTourn; tabChosen=true; openTourn=null;
+    // jump to what the alert was about: the latest tee times, or the leaderboard
+    pendingJump=openWhat||'res'; openWhat=null; }
+  if(!tabChosen&&d.myRegs.some(r=>{ const ds=(r.rounds||[]).map(x=>x&&x.date).filter(Boolean); return !ds.length||ds[ds.length-1]>=new Date().toISOString().slice(0,10); })) tab='tourn';
+  if(!get('ml.asked.'+slug) && (await alertState())==='off') return showAskAlerts();
+  draw();
+}
+// First time after the email is confirmed: link this login to the golfer on the master list
+async function claimAccount(){
+  const {error}=await sb.rpc('golfer_claim',{s:slug,gc:get('ml.gcn.'+slug)||get('ml.gcn')||''});
+  if(!error) return refresh();
+  const {data:{user}}=await sb.auth.getUser();
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:24px"><h2 style="margin-top:0">One more step</h2>
+    ${/taken/.test(error.message)?'<div class="err">Another account already uses this Golf Canada #. If that is you, sign in with that email.</div>':
+      /no-match/.test(error.message)?`<div class="err">We couldn't find <b>${esc(user&&user.email||'')}</b> together with that Golf Canada # on the course's master list.</div>`:''}
+    <label>Your Golf Canada #</label><input id="gcn2" inputmode="numeric" autocomplete="off"><br><br>
+    <button class="btn" onclick="put('ml.gcn.'+slug,$('gcn2').value.trim());claimAccount()">Continue</button></div>
+    <button class="btn ghost" onclick="signOut()">Sign out</button>`;
+}
+
+/* ---------- sign in / create account / forgot password ---------- */
+const pwBox=(id,ph,extra='')=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" style="padding-right:60px" ${extra}><button type="button" onclick="const i=$('${id}');i.type=i.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.4rem">👁</button></div>`;
+async function showSignIn(msg,ok){
+  $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
+  $('title').textContent='⛳ Score Flight';   // no league name before signing in: the login decides
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Welcome!</h2>
+    ${msg?`<div class="${ok?'card':'err'}" style="${ok?'background:var(--green-light);border:0':''}">${msg}</div>`:''}
+    <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
+    <label class="muted">Password</label>${pwBox('pw1','','autocomplete="current-password" onkeydown="if(event.key===\'Enter\')doSignIn()"')}<br>
+    <button class="btn" onclick="doSignIn()">Sign In</button>
+    <p class="center"><a href="#" onclick="showForgot();return false">Forgot your password?</a></p></div>
+    <div class="card center"><h3>First time here?</h3><p class="muted" style="margin-top:0">Create your own account with your email and Golf Canada #.</p>
+    <button class="btn ghost" onclick="showSignUp()">Create My Account</button></div>
+`;
+}
+async function doSignIn(){
+  const email=$('em').value.trim(), password=$('pw1').value; if(!email||!password) return;
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error){ if(!/confirm/i.test(error.message)) return showSignIn('That email or password is not right. Please try again.');
+    await sb.auth.resend({type:'signup',email}); return showSignupCode(email,'',"Your email isn't confirmed yet, so we just sent you a new code."); }
+  goHome();
+}
+// Sign-up: the confirmation email has a 6-digit code the golfer types here (no link to tap)
+function showSignupCode(email,err,note){
+  $('tabs').style.display='none'; window._suEmail=email;
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">📧 Check your email</h2>
+    <p class="muted" style="margin-top:0">${note?esc(note)+' ':''}We emailed a <b>6-digit code</b> to <b>${esc(email)}</b>. Open the email, then come back here and type the code.</p>
+    ${err?`<div class="err">${err}</div>`:''}
+    <label class="muted">Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doSignupCode()"><br><br>
+    <button class="btn" onclick="doSignupCode()">Confirm My Account</button></div>
+    <button class="btn ghost" onclick="resendSignupCode()">Send me a new code</button>
+    <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+  setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
+}
+async function doSignupCode(){ const email=window._suEmail, token=($('otp').value||'').replace(/\D/g,'');
+  if(token.length<6) return showSignupCode(email,'Please type the whole code.');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'signup'});
+  if(error) return showSignupCode(email,'That code is not right or has expired. Check the newest email, or tap "Send me a new code".');
+  refresh(); }
+async function resendSignupCode(){ const email=window._suEmail; const {error}=await sb.auth.resend({type:'signup',email});
+  showSignupCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':'',error?'':'We sent a new code.'); }
+function showSignUp(msg){
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Create your account</h2>
+    <p class="muted" style="margin-top:0">Use the <b>email</b> and <b>Golf Canada #</b> the pro shop has for you. Only you will see your own scorecards and stats.</p>
+    ${msg?`<div class="err">${msg}</div>`:''}
+    <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
+    <label class="muted">Golf Canada #</label><input id="gcn" inputmode="numeric" autocomplete="off"><br><br>
+    <label class="muted">Choose a password (at least 8 characters)</label>${pwBox('pw1','','autocomplete="new-password"')}<br>
+    <label class="muted">Type the password again</label>${pwBox('pw2','','autocomplete="new-password"')}<br>
+    <button class="btn" onclick="doSignUp()">Create My Account</button></div>
+    <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+}
+async function doSignUp(){
+  const email=$('em').value.trim(), gcn=$('gcn').value.replace(/\D/g,''), p1=$('pw1').value, p2=$('pw2').value;
+  if(!email.includes('@')) return showSignUp('Please type your email.');
+  if(gcn.length<4) return showSignUp('Please type your Golf Canada #.');
+  if(p1.length<8) return showSignUp('The password needs at least 8 characters.');
+  if(p1!==p2) return showSignUp('The two passwords are not the same.');
+  { const {data:f,error:e0}=await sb.rpc('golfer_find',{em:email,gc:gcn});   // the email + Golf Canada # decide the league
+    if(e0) return showSignUp('Can\'t connect. Please check your internet.');
+    if(!f) return showSignUp('That email and Golf Canada # don\'t match the course\'s master list. Please check them, or ask the pro shop to update your information.');
+    useLeague(f); }
+  put('ml.gcn',gcn);
+  const {data:chk,error:e1}=await sb.rpc('golfer_check',{s:slug,em:email,gc:gcn});
+  if(e1) return showSignUp('Can\'t connect. Please check your internet.');
+  if(chk==='no-match') return showSignUp('That email and Golf Canada # don\'t match the course\'s master list. Please check them, or ask the pro shop to update your information.');
+  if(chk==='taken') return showSignIn('An account already exists for this Golf Canada #. Sign in, or tap "Forgot your password?".');
+  put('ml.gcn.'+slug,gcn);
+  const {data:r,error}=await sb.auth.signUp({email,password:p1,options:{emailRedirectTo:appUrl(),data:{gcn,slug}}});
+  if(error) return /already/i.test(error.message)?showSignIn('You already have a login with this email. Sign in with it (or tap "Forgot your password?").'):showSignUp('Could not create the account: '+esc(error.message));
+  if(r.session) return refresh();
+  // This email already has a login (for example the league admin's): no email is sent in that case
+  if(r.user&&Array.isArray(r.user.identities)&&r.user.identities.length===0) return showSignIn(`<b>${esc(email)}</b> already has a login (the same one you use for Score Flight Admin, if you're the admin). Sign in below with that email and its password. Forgot it? Tap "Forgot your password?".`,true);
+  showSignupCode(email);
+}
+function showForgot(){
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Forgot your password?</h2>
+    <p class="muted">Type your email. We'll email you a code to choose a new password.</p>
+    <input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
+    <button class="btn" onclick="doForgot()">Send Me a Code</button></div><button class="btn ghost" onclick="showSignIn()">◀ Back</button>`;
+}
+async function doForgot(){ const email=$('em').value.trim(); if(!email.includes('@')) return;
+  await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
+  showCode(email); }
+// The reset email has a 6-digit code: the golfer types it here, so everything stays in the app (an email link would open Safari)
+function showCode(email,msg){
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Check your email</h2>
+    <p class="muted" style="margin-top:0">If <b>${esc(email)}</b> has an account, we just emailed it a <b>code</b>. Open the email (look in Spam too), then come back here and type the code.</p>
+    ${msg?`<div class="err">${msg}</div>`:''}
+    <label class="muted">Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doCode()"><br><br>
+    <button class="btn" onclick="doCode()">Continue</button></div>
+    <button class="btn ghost" onclick="doForgotAgain()">Send me a new code</button>
+    <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+  window._resetEmail=email; setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
+}
+async function doCode(){ const email=window._resetEmail, token=($('otp').value||'').replace(/\D/g,''); if(token.length<6) return showCode(email,'Please type the whole code.');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'recovery'});
+  if(error) return showCode(email,'That code is not right or has expired. Check the newest email, or tap "Send me a new code".');
+  showNewPassword(); }
+async function doForgotAgain(){ const email=window._resetEmail; const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
+  showCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':''); }
+var pwShown=false;
+function showNewPassword(msg){ pwShown=true; const hd=document.querySelector('header'); if(hd) hd.style.display='';
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Choose a new password</h2>${msg?`<div class="err">${msg}</div>`:''}
+    <label class="muted">New password (at least 8 characters)</label>${pwBox('pw1','','autocomplete="new-password"')}<br>
+    <label class="muted">Type it again</label>${pwBox('pw2','','autocomplete="new-password"')}<br>
+    <button class="btn" onclick="doNewPassword()">Save Password</button></div>`;
+}
+async function doNewPassword(){ const p1=$('pw1').value, p2=$('pw2').value;
+  if(p1.length<8) return showNewPassword('At least 8 characters, please.'); if(p1!==p2) return showNewPassword('The two passwords are not the same.');
+  const {error}=await sb.auth.updateUser({password:p1}); if(error) return showNewPassword('Could not save it. Please try again.');
+  pwShown=false; history.replaceState(null,'',appUrl()); alert('Your new password is saved. Use it in the app and in Score Flight Admin.'); refresh(); }
+async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} data=null; me=null; showSignIn('You are signed out.',true); }
+function showAccount(){
+  $('app').innerHTML=`<h2>${esc(myName())}</h2><div class="card"><p style="margin-top:0">Signed in to <b>${esc(data.name)}</b>. Only you can see your scorecards and stats.</p>
+    <button class="btn ghost" onclick="showAlertsScreen()">🔔 Alerts</button><br><button class="btn ghost" onclick="showNewPassword()">Change my password</button><br>
+    <button class="btn ghost" onclick="signOut()">Sign out</button></div><button class="btn ghost" onclick="draw()">◀ Back</button>`; scrollTo(0,0); }
+// Asked once, the first time a golfer opens the app and picks their name
+function showAskAlerts(){
+  put('ml.asked.'+slug,'1');
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card center" style="margin-top:24px;padding:24px 18px">
+      <div style="font-size:4rem;line-height:1">🔔</div>
+      <h2 style="font-size:1.5rem">Get a message when results are posted?</h2>
+      <p style="font-size:1.15rem">We'll let you know on this phone when results are up for a week you played, and when tournament tee times and results are posted.</p>
+      <button class="btn" style="font-size:1.3rem;padding:20px" onclick="askYes()">🔔 Yes, turn on alerts</button><br>
+      <button class="btn ghost" onclick="draw()">Not now</button>
+      <p class="muted" style="margin-bottom:0">You can turn alerts on or off any time with the <b>🔔</b> button at the top of the screen.</p></div>`;
+}
+async function askYes(){ await alertsOn(); draw(); }
+function showAlertsScreen(){
+  $('app').innerHTML=`<h2>🔔 Alerts</h2><div class="card" id="alerts"><p class="muted">Checking…</p></div>
+    <button class="btn ghost" onclick="draw()">◀ Back</button>`;
+  drawAlerts(); scrollTo(0,0);
+}
+async function updateBell(){
+  const b=$('bell'); if(!b) return; const st=await alertState();
+  b.textContent=st==='on'?'🔔 On':'🔕 Off';
+}
+
+/* ---------- main screens ---------- */
+// Height of the green bar at the top, so pinned column titles sit right under it
+function setHdrHeight(){ const h=document.querySelector('header'); document.documentElement.style.setProperty('--hdr',(h&&h.offsetParent?h.offsetHeight:0)+'px'); }
+window.addEventListener('resize',setHdrHeight);
+function draw(){
+  if(data) syncPush();
+  requestAnimationFrame(bindSwipes);
+  if(pendingJump) requestAnimationFrame(()=>setTimeout(()=>{ if(!pendingJump||tab!=='tourn') return;
+    window.scrollTo(0,0); pendingJump=null; },50));   // opened from an alert / a new post: show the tournament from the very top
+  setTimeout(setHdrHeight,0);
+  $('hdrBtn').innerHTML=(canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green);margin-right:6px">📲 Get App</button>`:'')
+    +`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`
+    +`<button onclick="showAccount()">${esc(myName().split(' ')[0])} ▾</button>`;
+  updateBell();
+  const hasT=true;   // the Tournaments tab is always there (it says so when the golfer is not registered in one)
+  const T=[['results','⛳','League'],...(hasT?[['tourn','🏆','Tournaments']]:[]),['me','📊','My Stats']];
+  if(tab==='tourn'&&!hasT) tab='results';
+  $('tabs').style.display='flex';
+  $('tabs').innerHTML=T.map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';tabChosen=true;draw();scrollTo(0,0)"><span>${i}</span>${l}</button>`).join('');
+  $('app').innerHTML={results:rResults,tourn:rTourn,me:rMe}[tab]();
+  if(tab!=='me') alertBanner();
+}
+
+function rResults(){
+  const weeks=data.weeks; if(!weeks.length) return '<div class="card center muted">No results posted yet.</div>';
+  if(!weeks.some(w=>w.date===weekSel)) weekSel=weeks[weeks.length-1].date;
+  const w=weeks.find(x=>x.date===weekSel), r=w.results, P=w.players;
+  let h=`<div id="alertBanner"></div><select onchange="weekSel=this.value;draw()">${[...weeks].reverse().map(x=>`<option value="${x.date}" ${x.date===weekSel?'selected':''}>${fmtDate(x.date,true)}</option>`).join('')}</select>
+    <p class="muted center">${esc(w.courseName)} · ${r.playerCount} players</p>`;
+  if(P[me]){
+    const fl=r.flights.find(f=>f.rows.some(x=>x.id===me)), row=fl&&fl.rows.find(x=>x.id===me), aw=fl&&fl.awards.find(a=>a.id===me), pay=r.payouts[me];
+    h+=`<div class="card hero"><div class="muted">Your night · ${esc(P[me].flight||'')}</div>
+      <div class="grid3" style="margin-top:8px"><div><div class="muted">Gross</div><div class="big">${row&&row.complete?row.gross:'—'}</div></div>
+      <div><div class="muted">Net</div><div class="big">${row&&row.complete?num1(row.net):'—'}</div></div>
+      ${r.noMoney?'':`<div><div class="muted">Won</div><div class="big">${pay&&pay.total>0.004?money(pay.total):'$0'}</div></div>`}</div>
+      ${aw?`<p style="margin:10px 0 0">🏆 ${aw.place} ${aw.cat}</p>`:''}</div>`;
+  }
+  const pays=Object.entries(r.payouts).map(([id,p])=>({id,...p})).filter(p=>p.total>0.004).sort((a,b)=>b.total-a.total);
+  // Only the money columns somebody won show, so the table fits on a phone
+  if(!r.noMoney){ const cR=pays.some(p=>p.round), cS=!r.noSkins&&pays.some(p=>p.skins), cP=!r.noSkins&&pays.some(p=>p.par3);
+    h+=`<h2>Who won money</h2><div class="card wide money4"><table><tr><th>Golfer</th>${cR?'<th class="num">Round</th>':''}${cS?'<th class="num">Skins</th>':''}${cP?'<th class="num">Par 3</th>':''}<th class="num">Total</th></tr>
+    ${pays.map(p=>`<tr class="${p.id===me?'me':''}"><td>${esc(p.name)}</td>${cR?`<td class="num">${p.round?moneyS(p.round):''}</td>`:''}${cS?`<td class="num">${p.skins?moneyS(p.skins):''}</td>`:''}${cP?`<td class="num">${p.par3?moneyS(p.par3):''}</td>`:''}<td class="num money">${moneyS(p.total)}</td></tr>`).join('')}</table></div>`; }
+  if(!r.noSkins) h+=`<h2>Par 3 skins</h2><div class="card"><table>${r.par3.map(p=>`<tr class="${p.winner===me?'me':''}"><td><b>#${p.hole}</b></td><td>${p.winner?`${esc(p.winnerName)} (${p.low})`:`<span class="muted">No skin</span>`}</td><td class="num money">${p.winner&&p.pot!=null&&!r.noMoney?money(p.pot):''}</td></tr>`).join('')}</table></div>`;
+  h+='<h2>Flights</h2>';
+  r.flights.forEach(f=>{
+    const sk=r.mode==='gross'?'gross':'net', rows=[...f.rows].sort((a,b)=>(b.complete-a.complete)||a[sk]-b[sk]), aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
+    const mine=f.rows.some(x=>x.id===me);
+    h+=`<details ${mine?'open':''}><summary>${f.name}${mine?' · you':''}</summary><div class="inner">
+      <table><tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th></th></tr>
+      ${rows.map(x=>`<tr class="${x.id===me?'me':''}"><td>${esc(x.name)}</td><td class="num">${hcp(x.ch)}</td><td class="num">${x.complete?x.gross:'—'}</td><td class="num">${x.complete?num1(x.net):'—'}</td><td>${aw[x.id]?`<span class="pill">${aw[x.id].place} ${aw[x.id].cat}</span>`:''}</td></tr>`).join('')}</table>
+      ${r.noSkins?'':`<h3 style="margin-top:16px">Skins (${f.skinsWon} won${f.skinsWon&&!r.noMoney?`, ${money(f.skinValue)} each`:''})</h3>
+      <table>${f.holes.filter(x=>x.winner).map(x=>`<tr class="${x.winner===me?'me':''}"><td>#${x.hole}</td><td>${esc(x.winnerName)} (${x.low})</td></tr>`).join('')||'<tr><td class="muted">No skins won</td></tr>'}</table>`}
+    </div></details>`;
+  });
+  return h;
+}
+
+function myStats(){
+  const rounds=[], dist={eagle:0,birdie:0,par:0,bogey:0,double:0,worse:0}, byPar={3:[],4:[],5:[]};
+  data.weeks.forEach(w=>{
+    const p=w.players[me]; if(!p) return;
+    const sc=(w.scores[me]||[]).map(Number), complete=sc.length>=18&&sc.slice(0,18).every(v=>v>0);
+    const pay=w.results.payouts[me]||{round:0,skins:0,par3:0,total:0};
+    const gross=complete?sc.slice(0,18).reduce((a,b)=>a+b,0):null;
+    rounds.push({date:w.date,gross,net:complete?Math.round((gross-p.ch)*10)/10:null,ch:p.ch,pay});
+    if(!complete) return;
+    for(let h=0;h<18;h++){ const d=sc[h]-w.pars[h];
+      dist[d<=-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':d===2?'double':'worse']++;
+      if(byPar[w.pars[h]]) byPar[w.pars[h]].push(sc[h]); }
+  });
+  return {rounds,dist,byPar};
+}
+function rMe(){
+  if(!me||me==='none') return `<h2>${esc(myName())}</h2><div class="card center muted">You have no league rounds yet.</div>`+myTournaments();
+  const {rounds,dist,byPar}=myStats(), done=rounds.filter(r=>r.gross!=null);
+  const holes=Object.values(dist).reduce((a,b)=>a+b,0)||1;
+  const bestG=done.length?Math.min(...done.map(r=>r.gross)):null, bestN=done.length?Math.min(...done.map(r=>r.net)):null;
+  const D=[['eagle','Eagle or better'],['birdie','Birdies'],['par','Pars'],['bogey','Bogeys'],['double','Double bogeys'],['worse','Triple or worse']];
+  return `<h2>${esc(myName())}</h2>
+  <div class="grid2">
+    <div class="tile"><div class="muted">Rounds played</div><b>${rounds.length}</b></div>
+    <div class="tile"><div class="muted">Avg gross</div><b>${one(avg(done.map(r=>r.gross)))}</b></div>
+    <div class="tile"><div class="muted">Best gross</div><b>${bestG??'—'}</b></div>
+    <div class="tile"><div class="muted">Avg net</div><b>${one(avg(done.map(r=>r.net)))}</b></div>
+    <div class="tile"><div class="muted">Best net</div><b>${bestN==null?'—':num1(bestN)}</b></div>
+    <div class="tile"><div class="muted">Handicap now</div><b>${rounds.length?hcp(rounds[rounds.length-1].ch):'—'}</b></div>
+  </div>
+  <h2>Scoring</h2><div class="card">
+    ${D.map(([k,l])=>`<div style="display:flex;justify-content:space-between;margin-top:8px"><span>${l}</span><b>${dist[k]}</b></div><div class="bar"><i style="width:${dist[k]/holes*100}%"></i></div>`).join('')}
+    <div class="grid3" style="margin-top:16px">${[3,4,5].map(p=>`<div class="tile"><div class="muted">Avg on par ${p}s</div><b>${one(avg(byPar[p]))}</b></div>`).join('')}</div></div>
+  <h2>My rounds</h2><div class="card">${rounds.length?`<table><tr><th>Date</th><th class="num">Gross</th><th class="num">Net</th><th class="num">Won</th></tr>
+    ${[...rounds].reverse().map(r=>`<tr><td>${fmtDate(r.date)}</td><td class="num">${r.gross??'—'}</td><td class="num">${r.net==null?'—':num1(r.net)}</td><td class="num money">${r.pay.total>0.004?money(r.pay.total):''}</td></tr>`).join('')}</table>`:'<p class="muted">No rounds yet.</p>'}</div>
+  `+myTournaments();
+}
+
+/* ---------- tournaments (names, tee times, totals; never anyone's hole-by-hole scores) ---------- */
+// The tournaments the golfer is registered in (shown as soon as the pro shop registers him)
+// Tournaments tab: a menu of the tournaments I'm registered for (Paid / Not paid); tap one for its tee times & results
+let tOpen=null;
+// What stage a tournament is at, from what has been posted: Upcoming / Tee times posted / Round 1 of 3 done / Finished
+function tStatus(id){ const t=(data.tournaments||[]).find(x=>x.id===id), R=t&&t.results, n=(t&&t.settings&&+t.settings.rounds)||1;
+  if(R&&R.final) return {k:'done',txt:'Finished ✓',css:'background:#e4f2e8;color:#154d29'};
+  const teeNext=t&&(t.rounds||[]).some((r,i)=>r.draw&&(!R||i>=R.upto));
+  if(teeNext) return {k:'tee',txt:'Tee times posted',css:'background:#e8f0fe;color:#1a4fb5'};
+  if(R) return {k:'mid',txt:`Round ${R.upto} of ${n} done`,css:'background:#fff6e0;color:#8a5a00'};
+  return {k:'up',txt:'Upcoming',css:'background:#eef1ef;color:#3d4a41'}; }
+// My choice on this phone: id -> true (moved to Past) / false (kept in My tournaments)
+const pastChoice=()=>{ try{ return JSON.parse(get('ml.pastT')||'{}'); }catch(e){ return {}; } };
+// Swipe a card left to show its "Move to Past" / "Move back" button (like Mail on iPhone); tap the card to close it again
+function bindSwipes(){ document.querySelectorAll('.swrap').forEach(w=>{ const c=w.querySelector('.treg'); if(!c||c.__sw) return; c.__sw=1;
+  let x0=0,y0=0,dx=0,drag=null;
+  c.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=0; drag=null; c.style.transition='none'; },{passive:true});
+  c.addEventListener('touchmove',e=>{ const x=e.touches[0].clientX, y=e.touches[0].clientY; dx=x-x0;
+    if(drag===null&&(Math.abs(dx)>8||Math.abs(y-y0)>8)) drag=Math.abs(dx)>Math.abs(y-y0);
+    if(drag){ const base=w.classList.contains('open')?-120:0; c.style.transform=`translateX(${Math.min(0,Math.max(-150,base+dx))}px)`; } },{passive:true});
+  c.addEventListener('touchend',()=>{ c.style.transition=''; c.style.transform=''; if(!drag) return;
+    const base=w.classList.contains('open')?-120:0, open=base+dx<-60;
+    document.querySelectorAll('.swrap.open').forEach(o=>{ if(o!==w) o.classList.remove('open'); });
+    w.classList.toggle('open',open); c.__swiped=true; setTimeout(()=>{ c.__swiped=false; },350); }); }); }
+function setPast(id,on){ const c=pastChoice(); c[id]=!!on; put('ml.pastT',JSON.stringify(c)); tOpen=null; draw(); scrollTo(0,0); }
+// Past = moved there by me, or finished and the last day was more than a week ago (unless I moved it back)
+function isPast(r){ const c=pastChoice(); if(c[r.id]!=null) return c[r.id];
+  if(tStatus(r.id).k!=='done') return false;
+  const ds=(r.rounds||[]).map(x=>x.date).filter(Boolean).sort(), last=ds[ds.length-1]; if(!last) return false;
+  const [y,m,d]=last.split('-').map(Number); return Date.now()-new Date(y,m-1,d).getTime()>8*86400000; }
+function rMyRegs(){ const regs=data.myRegs||[];
+  if(!regs.length) return '<h2 style="margin-top:0">My tournaments</h2><div class="card center muted">You are not registered for a tournament yet. The pro shop registers you.</div>';
+  const card=r=>{ const st=r.settings||{}, m=r.me||{}, max=+st.maxPlayers||0, wait=max>0&&r.pos>max, sx=tStatus(r.id);
+    // when (one line: a date, or first – last day and how many rounds) and where (the course, on its own line)
+    const rs=r.rounds||[], ds=rs.map(x=>x.date).filter(Boolean), courses=[...new Set(rs.map(x=>x.course).filter(Boolean))];
+    const sd=d=>{ const [y,m,dd]=d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); };
+    const when=!ds.length?'Date to come':ds.length===1?sd(ds[0]):`${sd(ds[0])} – ${sd(ds[ds.length-1])}`;
+    const days=`<span class="ln when">${when}</span>`
+      +(courses.length?`<span class="ln muted">${courses.map(esc).join(' / ')}</span>`:'');
+    const p=isPast(r);
+    return `<div class="swrap"><button class="swact" onclick="setPast('${r.id}',${!p})">${p?'↩<br>Move<br>back':'🗄<br>Move to<br>Past'}</button><button class="treg" onclick="if(this.__swiped||this.parentElement.classList.contains('open')){ this.parentElement.classList.remove('open'); return; } tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="dl">${days}</span>
+        <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${rs.length>1?` <span class="pill" style="background:#eef1ef;color:#3d4a41">${rs.length} rounds</span>`:''} <span class="pill" style="${sx.css}">${sx.txt}</span>${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
+      <span class="go">›</span></button></div>`; };
+  const cur=regs.filter(r=>!isPast(r)), past=regs.filter(isPast);
+  return `<h2 style="margin-top:0">My tournaments</h2>`+(cur.length?cur.map(card).join(''):'<div class="card center muted">No current tournaments.</div>')
+    +(past.length?`<details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700">🗄 Past tournaments (${past.length})</summary><div style="margin-top:12px">${past.map(card).join('')}</div></details>`:''); }
+function rTourn(){
+  const regs=data.myRegs||[];
+  const t=(data.tournaments||[]).find(x=>x.id===tOpen);
+  if(!tOpen||!(regs.some(r=>r.id===tOpen)||t)) { tOpen=null; return rMyRegs(); }
+  const reg=regs.find(r=>r.id===tOpen)||t;
+  let h=`<button class="btn ghost" style="width:auto;padding:10px 16px;font-size:1rem;margin-bottom:12px" onclick="tOpen=null;draw();scrollTo(0,0)">◀ My tournaments</button>
+    <h2 style="margin-top:0">🏆 ${esc(reg.name)} ${reg.year||''}</h2>`;
+  if(!t) return h+'<div class="card center muted">Tee times will show here when they are posted.</div>';
+  const st=t.settings||{}, mine=g=>g&&g===myGcn;
+  const R=t.results;
+  // tee times only for rounds still to play (a played round's tee times would look like the next day's), above the leaderboard
+  t.rounds.forEach((r,i)=>{ if(!r.draw||(R&&i<R.upto)) return;
+    const shot=r.draw.mode==='shotgun';
+    // "8:00 AM" -> big "8:00", small "AM";  "Hole 5A" -> small "Hole", big "5A"
+    const badge=l=>{ const m=String(l).match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i); if(m) return `<b>${m[1]}</b><small>${m[2]}</small>`;
+      const hm=String(l).match(/^Hole\s+(.+)$/i); return hm?`<small>Hole</small><b>${esc(hm[1])}</b>`:`<b>${esc(l)}</b>`; };
+    const myG=r.draw.groups.find(g=>g.players.some(p=>mine(p.gcn)));
+    h+=`<h2 class="tee-sec" style="scroll-margin-top:80px">Round ${i+1} ${shot?'starting holes':'tee times'}</h2><p class="muted" style="margin-top:-6px;line-height:1.5">${r.date?fmtDate(r.date,true):''}${r.course?'<br>'+esc(r.course):''}</p>`;
+    if(myG) h+=`<div class="card mytee"><div class="muted" style="font-weight:700">${shot?'You start on':'Your tee time'}</div>
+        <div class="big">${esc(myG.label)}</div>
+        <div>with ${myG.players.filter(p=>!mine(p.gcn)).map(p=>esc(p.name)).join(', ')||'—'}</div></div>`;
+    h+=r.draw.groups.map(g=>{ const me=g===myG;
+      return `<div class="tt${me?' mine':''}"><div class="tm">${badge(g.label)}</div>
+        <div class="nm">${g.players.map(p=>mine(p.gcn)?`<span class="you">${esc(p.name)} (you)</span>`:`<span>${esc(p.name)}</span>`).join('')}</div></div>`; }).join(''); });
+  if(R){ h+=`<h2 id="res-sec" style="scroll-margin-top:80px">${R.final?'Final results':'Leaderboard after round '+R.upto+' of '+st.rounds}</h2>`;
+    (R.overall||[]).forEach(o=>{ if(!o.awards.length) return;
+      h+=`<div class="card"><h3 style="margin-top:0">🏆 ${esc(o.name)}</h3>${o.awards.map(a=>`<div class="ovr${mine(a.gcn)?' me':''}">
+        <span class="pl">${a.place} ${a.cat}</span><span class="nm"><b>${esc(a.name)}</b>${mine(a.gcn)?' (you)':''}${a.prize?`<br><span class="muted" style="font-size:.9rem">🎁 ${esc(a.prize)}</span>`:''}</span><b class="sc">${a.cat==='Net'?num1(a.score):a.score}</b></div>`).join('')}</div>`; });
+    R.flights.forEach(f=>{ const aw={}; f.awards.forEach(a=>aw[a.gcn]=a); const sk=st.mode==='gross'?'totG':'totN';
+      const rows=[...f.rows].sort((a,b)=>((a[sk]??1e9)-(b[sk]??1e9))||((a.totG??1e9)-(b.totG??1e9)));
+      const m=f.rows.some(r=>mine(r.gcn));
+      h+=`<details ${m||R.flights.length===1?'open':''}><summary>${esc(f.name)}${m?' · you':''}</summary><div class="inner"><table><tr><th>Golfer</th>${Array.from({length:R.upto},(_,i)=>`<th class="num">R${i+1}</th>`).join('')}${st.mode!=='net'?'<th class="num">Gross</th>':''}${st.mode!=='gross'?'<th class="num">Net</th>':''}</tr>
+        ${rows.map(r=>{ const a=aw[r.gcn]; return `<tr class="${mine(r.gcn)?'me':''}"><td>${esc(r.name)}${a?`<br><span class="pill">${a.place} ${a.cat}</span>${a.prize?` <span class="muted" style="font-size:.85rem">🎁 ${esc(a.prize)}</span>`:''}${st.purse&&a.amount?` <span class="money">${money(a.amount)}</span>`:''}`:''}</td>
+          ${r.rounds.map(x=>`<td class="num">${x?x.gross:'—'}</td>`).join('')}${st.mode!=='net'?`<td class="num"><b>${r.totG??'—'}</b></td>`:''}${st.mode!=='gross'?`<td class="num"><b>${r.totN==null?'—':num1(r.totN)}</b></td>`:''}</tr>`; }).join('')}</table>
+          ${(f.skins||[]).length?`<h3>Flight skins</h3>${f.skins.map(x=>`${st.rounds>1?`<div class="muted" style="font-weight:700;margin:8px 0 2px">Round ${x.round}</div>`:''}
+            ${x.holes.length?`<table class="sk"><tr><th>Hole</th><th>Winner</th><th class="num">Score</th>${x.value?'<th class="num">Won</th>':''}</tr>
+              ${x.holes.map(o=>`<tr class="${mine(o.gcn)?'me':''}"><td><b>#${o.hole}</b></td><td>${esc(o.name)}${mine(o.gcn)?' (you)':''}</td><td class="num">${o.low}</td>${x.value?`<td class="num money">${money(x.value)}</td>`:''}</tr>`).join('')}</table>`
+            :'<p class="muted" style="margin:4px 0">No skins won</p>'}`).join('')}`:''}</div></details>`; });
+    if(st.par3Skins&&(R.par3||[]).length) h+=`<h2>Par 3 skins</h2><div class="card">${R.final||!st.skinsMoney?'':'<p class="muted" style="margin-top:0">Amounts are so far: the par 3 money of the next round is added and shared by all the par 3 skins won. Final after the last round.</p>'}<table><tr>${st.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th></tr>
+      ${R.par3.map(p=>`<tr class="${mine(p.gcn)?'me':''}">${st.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.name?`${esc(p.name)} (${p.low})${p.pot?` <span class="money">${money(p.pot)}</span>${R.final?'':' <span class="muted" style="font-size:.85rem">so far</span>'}`:''}`:'<span class="muted">No skin</span>'}</td></tr>`).join('')}</table></div>`; }
+  if(!R&&!t.rounds.some(r=>r.draw)) h+='<div class="card center muted">Nothing posted yet.</div>';
+  if(regs.some(r=>r.id===t.id)){ const r=regs.find(x=>x.id===t.id), p=isPast(r);
+    h+=`<button class="btn ghost" style="margin-top:6px" onclick="setPast('${t.id}',${!p})">${p?'↩ Move back to My tournaments':'🗄 Move to Past tournaments'}</button>`; }
+  return h;
+}
+function myTournaments(){
+  const list=(data.tournaments||[]).map(t=>{ const R=t.results; if(!R) return null; let row=null,aw=null;
+    R.flights.forEach(f=>{ const r=f.rows.find(x=>x.gcn===myGcn); if(r){ row=r; aw=f.awards.find(a=>a.gcn===myGcn); } }); return row?{t,row,aw,R}:null; }).filter(Boolean);
+  if(!list.length) return '';
+  return `<h2>My tournaments</h2><div class="card"><table><tr><th>Tournament</th><th class="num">Gross</th><th class="num">Net</th><th></th></tr>
+    ${list.map(x=>`<tr><td>${esc(x.t.name)} ${x.t.year||''}${x.R.final?'':' <span class="muted">(after R'+x.R.upto+')</span>'}</td><td class="num">${x.row.totG??'—'}</td><td class="num">${x.row.totN==null?'—':num1(x.row.totN)}</td><td>${x.aw?`<span class="pill">${x.aw.place} ${x.aw.cat}</span>`:''}</td></tr>`).join('')}</table></div>`;
+}
+
+/* ---------- phone alerts ---------- */
+// The background helper that receives alerts; give up after a few seconds instead of waiting forever
+function swReady(){ if(!('serviceWorker' in navigator)) return Promise.resolve(null);
+  return Promise.race([navigator.serviceWorker.ready, new Promise(r=>setTimeout(()=>r(null),4000))]); }
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function alertState(){
+  if(isIOS && !isStandalone()) return 'needs-home';
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!cfg.vapidPublicKey) return 'unsupported';
+  if(Notification.permission==='denied') return 'blocked';
+  try{ const reg=await swReady(); return (await reg.pushManager.getSubscription())?'on':'off'; }catch(e){ return 'off'; }
+}
+async function drawAlerts(){
+  const el=$('alerts'); if(!el) return; const s=await alertState();
+  el.innerHTML={
+    'on':`<p style="margin-top:0">✅ Alerts are <b>on</b>. You'll get a message when results are posted for a week you played.</p><button class="btn ghost" onclick="alertsOff()">Turn Alerts Off</button>`,
+    'off':`<p style="margin-top:0">Get a message on this phone when results are posted for a week you played.</p><button class="btn" onclick="alertsOn()">🔔 Turn On Alerts</button>`,
+    'blocked':`<p style="margin:0">Alerts are blocked on this phone. To allow them, open your phone's <b>Settings → Notifications → League</b> and turn on <b>Allow Notifications</b>.</p>`,
+    'needs-home':`<p style="margin-top:0;font-size:1.1rem">To get alerts on an iPhone, the app must be on your <b>Home Screen</b> first.</p><button class="btn" onclick="showInstall()">📲 Show me how</button>`,
+    'unsupported':`<p style="margin:0" class="muted">This phone or browser can't receive alerts. Try Safari on iPhone or Chrome on Android.</p>`
+  }[s];
+}
+async function alertBanner(){
+  const el=$('alertBanner'); if(!el) return; const s=await alertState();
+  if(s==='off'||s==='needs-home') el.innerHTML=`<div class="card" style="display:flex;gap:10px;align-items:center"><span style="flex:1">🔔 Want a message when results are posted?</span><button class="btn" style="width:auto;padding:10px 14px;font-size:1rem" onclick="showAlertsScreen()">Set up</button></div>`;
+}
+function b64u(s){ const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,c=>c.charCodeAt(0)); }
+async function alertsOn(){
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted') return drawAlerts();
+    // Make sure the background helper is installed and running (it can be missing after an update)
+    let reg=await navigator.serviceWorker.getRegistration();
+    if(!reg) reg=await navigator.serviceWorker.register('sw.js');
+    await Promise.race([navigator.serviceWorker.ready, new Promise(r=>setTimeout(r,10000))]);
+    reg=(await navigator.serviceWorker.getRegistration())||reg;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(cfg.vapidPublicKey)});
+    const {error}=await sb.rpc('golfer_save_push',{s:slug,sub:sub.toJSON()});
+    if(error) throw error;
+  }catch(e){ console.error(e);
+    alert('Could not turn on alerts.\n\nClose the app completely (swipe it away), open it again and try once more.\n\nIf it still fails, tell your league admin this message: '+((e&&e.message)||e)); }
+  drawAlerts(); updateBell();
+}
+// Once each time the app opens: if this phone already has alerts on, save them again under this golfer
+// (an alert saved by an older version of the app, or before the account was linked, would never arrive)
+let pushSynced=false;
+async function syncPush(){ if(pushSynced||!slug) return; pushSynced=true;
+  try{ if(!('serviceWorker' in navigator)||!('PushManager' in window)||Notification.permission!=='granted') return;
+    const reg=await swReady(); if(!reg) return; const sub=await reg.pushManager.getSubscription(); if(!sub) return;
+    await sb.rpc('golfer_save_push',{s:slug,sub:sub.toJSON()}); }catch(e){ console.error(e); } }
+async function alertsOff(){
+  try{ const reg=await swReady(), sub=await reg.pushManager.getSubscription();
+    if(sub){ await sb.rpc('golfer_remove_push',{s:slug,ep:sub.endpoint}); await sub.unsubscribe(); } }catch(e){ console.error(e); }
+  drawAlerts(); updateBell();
+}
+</script>
+</body>
+</html>
